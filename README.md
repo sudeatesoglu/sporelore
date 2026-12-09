@@ -40,6 +40,16 @@ The goal of the first release is that anyone can press **Use this template**, tu
 | **v0.3 More gardens** | Blog posts, projects and hobbies grow too; embed the garden in your own site |
 | **v0.4 Local workbench** | Run it on your own computer to see uncommitted changes and make commits |
 
+## Development
+
+```sh
+corepack enable
+pnpm install
+pnpm dev
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains the folders and how a change travels. Security problems: see [SECURITY.md](SECURITY.md).
+
 ## License
 
-Not decided yet.
+[MIT](LICENSE). Copy it, change it and grow your own.
