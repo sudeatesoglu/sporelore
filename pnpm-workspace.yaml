@@ -1,0 +1,14 @@
+# Libraries live in packages/, things people run or publish in apps/.
+packages:
+  - packages/*
+  - apps/*
+
+# Wait a week before using a new release. Most hijacked packages are found and
+# removed within days, so this keeps them away from this repository.
+minimumReleaseAge: 10080
+
+# Install scripts run arbitrary code, so they are blocked unless listed here:
+# true = allowed, false = reviewed and not needed.
+allowBuilds:
+  # Only runs `lefthook install`, which our own `prepare` script already does.
+  lefthook: false

@@ -1,0 +1,17 @@
+{
+  "name": "@sporelore/garden",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The garden itself: the 3D scene and the interface around it.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@sporelore/core": "workspace:*"
+  }
+}

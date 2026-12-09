@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  // Config files and every test, with Node types because the test runner is
+  // Node. Product code is checked by the tsconfig of its own package.
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "lint/**/*.ts", "packages/*/src/**/*.test.ts", "apps/*/*.config.ts"]
+}
