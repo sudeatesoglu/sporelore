@@ -1,0 +1,14 @@
+{
+  "name": "@sporelore/core",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure logic: events, places and species. The same input always gives the same garden.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

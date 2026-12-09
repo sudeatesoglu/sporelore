@@ -1,0 +1,149 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.7/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": ["**", "!pnpm-lock.yaml"]
+  },
+  "formatter": {
+    "enabled": true,
+    "useEditorconfig": true,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "complexity": {
+        "useLiteralKeys": "off"
+      },
+      "suspicious": {
+        "noConsole": {
+          "level": "warn",
+          "options": {
+            "allow": ["error", "warn"]
+          }
+        }
+      },
+      "style": {
+        "useImportType": "error",
+        "useExportType": "error",
+        "noNonNullAssertion": "error"
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "markdown": {
+    "formatter": {
+      "enabled": false
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["packages/core/src/**", "!**/*.test.ts"],
+      "plugins": ["./lint/no-ambient-state.grit"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@sporelore/*",
+                      "**/collector/**",
+                      "**/garden/**",
+                      "**/apps/**",
+                      "three",
+                      "three/**",
+                      "node:*"
+                    ],
+                    "message": "The core is pure logic. Everything else depends on it, and it depends on nothing that draws, reads files or uses the network."
+                  }
+                ]
+              }
+            },
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "The core has no page, no network and no process. Pass the value in from outside.",
+                  "window": "The core has no page, no network and no process. Pass the value in from outside.",
+                  "document": "The core has no page, no network and no process. Pass the value in from outside.",
+                  "navigator": "The core has no page, no network and no process. Pass the value in from outside.",
+                  "localStorage": "The core has no page, no network and no process. Pass the value in from outside.",
+                  "process": "The core has no page, no network and no process. Pass the value in from outside."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/collector/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@sporelore/garden",
+                      "**/garden/**",
+                      "**/apps/**",
+                      "three",
+                      "three/**"
+                    ],
+                    "message": "The collector only writes data. It must not know how the garden is drawn."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/garden/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@sporelore/collector", "**/collector/**", "**/apps/**"],
+                    "message": "The garden only reads data. It must not know where the data came from."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "name": "sporelore",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The story growing under your code: your GitHub activity as a 3D mushroom garden.",
+  "license": "MIT",
+  "author": "Sude Ateşoğlu",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sudeatesoglu/sporelore.git"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "packageManager": "pnpm@12.14.0",
+  "scripts": {
+    "dev": "pnpm --filter @sporelore/web dev",
+    "lint": "biome check --error-on-warnings .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "build": "pnpm -r --if-present build",
+    "prepare": "node scripts/install-git-hooks.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.7",
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "@commitlint/types": "21.2.3",
+    "@types/node": "22.20.5",
+    "@vitest/coverage-v8": "5.1.0",
+    "happy-dom": "21.0.4",
+    "lefthook": "2.2.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}
