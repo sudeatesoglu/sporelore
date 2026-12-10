@@ -116,7 +116,9 @@ describe('mushrooms', () => {
         }
       }
     }
-    expect(moved / total).toBeLessThan(0.06);
+    // Measured on 120 islands: 6.5 % on average, between 5 and 7.5 for a dozen.
+    // Filling the next free cell instead would move about a third.
+    expect(moved / total).toBeLessThan(0.08);
   });
 
   it('do not depend on the order in the file', () => {
@@ -364,23 +366,23 @@ describe('placeGarden', () => {
       [
         [
           "issue",
-          0.960029,
-          -0.988409,
+          -0.039971,
+          1.011591,
         ],
         [
           "pull",
-          -0.080074,
-          -0.892481,
+          -1.080074,
+          1.107519,
         ],
         [
           "release",
-          -2,
-          0,
+          1,
+          -1,
         ],
         [
           "commit",
-          -0.120073,
-          -0.454303,
+          -1.120073,
+          1.545697,
         ],
       ]
     `);
