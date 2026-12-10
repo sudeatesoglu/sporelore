@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountGarden } from './mount.ts';
 
 const garden = (ownerName: string, titles: string[]) =>
@@ -24,9 +24,13 @@ const garden = (ownerName: string, titles: string[]) =>
     ],
   });
 
+// The page in these tests cannot draw in 3D, like a browser where it is switched
+// off. So they cover everything a visitor can read.
 describe('mountGarden', () => {
   let host: HTMLElement;
   beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     host = document.createElement('div');
   });
 
@@ -39,13 +43,16 @@ describe('mountGarden', () => {
     expect(host.innerHTML).toBe(before);
   });
 
-  it('says what has grown', () => {
+  it('says what has grown when it cannot be drawn', () => {
     mountGarden(host, garden('Octo', ['one', 'two']));
-    expect(host.textContent).toBe('Octo: 2 mushrooms on 1 island.');
+    expect(host.textContent).toBe(
+      'Octo: 2 mushrooms on 1 island. This browser cannot draw it in 3D.',
+    );
+    expect(host.querySelector('canvas')).toBeNull();
   });
 
   it('is calm about an empty garden', () => {
-    mountGarden(host, garden('Octo', []));
+    mountGarden(host, JSON.stringify({ ...JSON.parse(garden('Octo', [])), islands: [] }));
     expect(host.textContent).toBe('Nothing has grown here yet.');
     expect(host.querySelector('[role=alert]')).toBeNull();
   });
