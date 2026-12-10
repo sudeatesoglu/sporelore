@@ -1,0 +1,39 @@
+# Opens pull requests for outdated dependencies once a week, and for known
+# security problems as soon as they are published.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    # The same one-week wait as minimumReleaseAge in pnpm-workspace.yaml.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    ignore:
+      # Node's types must match the Node version in .node-version. Newer ones
+      # would accept functions that do not exist when the code runs.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: build
+      prefix-development: build
+      include: scope
+    labels: [dependencies]
+    groups:
+      # One pull request a week for the tools. The short name keeps the title
+      # within 72 characters.
+      dev:
+        dependency-type: development
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    labels: [dependencies, ci]

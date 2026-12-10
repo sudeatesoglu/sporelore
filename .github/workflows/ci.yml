@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+    # "edited" checks the title again when only the title changes.
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+
+# A newer push to the same branch or pull request makes older runs useless.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+# The token can only read the repository. A job that needs more asks for it.
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Actions are pinned to a full commit: a tag can be moved to other code
+      # later, a commit cannot. Dependabot keeps them up to date.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test with coverage
+        run: pnpm test:coverage
+
+      - name: Build
+        run: pnpm build
+
+  conventions:
+    name: Commit messages and PR title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so every commit of the pull request can be checked.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Only dev may merge into main
+        if: github.base_ref == 'main'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
+            echo "::error::Pull requests into main must come from dev in this repository."
+            exit 1
+          fi
+
+      # Skipped in two cases where the messages are not written by hand:
+      # - into main, the commits are squash commits from dev. Each was already
+      #   checked as a title, and GitHub added " (#N)" to it afterwards;
+      # - Dependabot writes its own commit body. Its title is still checked.
+      - name: Lint commit messages
+        if: github.base_ref != 'main' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
+      # The title becomes the commit message on dev. Anyone can write it, so
+      # it goes through a variable and never directly into the script.
+      - name: Lint PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n\nWhy:\nPR title check.\n' "$PR_TITLE" | pnpm exec commitlint --verbose
+
+  # The only check the branch rules ask for. Jobs can be added or renamed
+  # above without changing the rules.
+  ci-passed:
+    name: CI passed
+    # Without always(), a failed job would skip this one, and GitHub counts a
+    # skipped check as passed.
+    if: always()
+    needs: [quality, conventions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check job results
+        env:
+          QUALITY: ${{ needs.quality.result }}
+          CONVENTIONS: ${{ needs.conventions.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          echo "quality=$QUALITY conventions=$CONVENTIONS"
+          [ "$QUALITY" = "success" ] || exit 1
+          # The conventions job only runs on pull requests.
+          if [ "$EVENT" = "pull_request" ]; then
+            [ "$CONVENTIONS" = "success" ] || exit 1
+          fi
