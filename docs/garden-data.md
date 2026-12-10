@@ -13,6 +13,7 @@ The smallest garden with one mushroom:
     {
       "id": "example:tea-timer",
       "name": "tea-timer",
+      "date": "2026-04-30T18:00:00Z",
       "link": "https://github.com/octocat/tea-timer",
       "events": [
         {
@@ -48,6 +49,7 @@ A fuller one is in [`apps/web/public/garden.json`](../apps/web/public/garden.jso
 |---|---|---|
 | `id` | required | Unique in the garden, never changes |
 | `name` | required | What visitors read |
+| `date` | required | When it began, never changes. It decides which island settles first |
 | `link` | required | Where it lives |
 | `events` | required | List of events in any order, may be empty |
 | `about` | optional | One sentence |

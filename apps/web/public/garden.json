@@ -6,6 +6,7 @@
     {
       "id": "example:tea-timer",
       "name": "tea-timer",
+      "date": "2026-04-30T18:00:00Z",
       "link": "https://github.com/octocat/tea-timer",
       "about": "Tells you when the tea is ready",
       "events": [

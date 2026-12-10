@@ -16,6 +16,7 @@ const event = (id: string, more: Fields = {}): Fields => ({
 const island = (id: string, events: unknown[], more: Fields = {}): Fields => ({
   id,
   name: id,
+  date: '2026-04-01T00:00:00Z',
   link: 'https://github.com/octocat/hello',
   events,
   ...more,

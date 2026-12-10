@@ -27,6 +27,7 @@ export function islandOf(
   return {
     id: `github:${repository.databaseId}`,
     name: repository.name,
+    date: utc(repository.createdAt),
     link: repository.url,
     ...(about ? { about } : {}),
     ...(website ? { website } : {}),

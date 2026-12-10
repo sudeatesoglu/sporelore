@@ -66,6 +66,7 @@ function readIsland(value: unknown, index: number): Island {
   return {
     id: text(island, 'id'),
     name: text(island, 'name'),
+    date: date(island, 'date'),
     link: link(island, 'link'),
     ...optional(island, 'about', text),
     ...optional(island, 'website', link),

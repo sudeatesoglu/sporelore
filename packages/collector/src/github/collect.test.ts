@@ -89,6 +89,7 @@ describe('collectFromGitHub', () => {
         {
           id: 'github:1',
           name: 'tea',
+          date: '2026-05-01T09:30:00Z',
           link: tea,
           about: 'Tells when the tea is ready',
           website: 'https://tea.example/',

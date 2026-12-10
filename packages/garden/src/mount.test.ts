@@ -11,6 +11,7 @@ const garden = (ownerName: string, titles: string[]) =>
       {
         id: 'island',
         name: 'hello',
+        date: '2026-04-01T00:00:00Z',
         link: 'https://github.com/octocat/hello',
         events: titles.map((title, i) => ({
           id: `event-${i}`,
