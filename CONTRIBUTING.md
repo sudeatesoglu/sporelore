@@ -28,6 +28,8 @@ pnpm build
 
 The core gives the same answer for the same input, always. That is why a mushroom stays in its place between two visits. Use `randomFrom(seed)` instead of `Math.random()`.
 
+The collector and the garden share one file. [`docs/garden-data.md`](docs/garden-data.md) describes it.
+
 The larger decisions, and the alternatives we turned down, are in [`docs/adr`](docs/adr/README.md).
 
 ## How a change travels

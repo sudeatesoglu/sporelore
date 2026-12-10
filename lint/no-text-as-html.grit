@@ -1,0 +1,15 @@
+// The left side of an assignment is a different kind of code than reading the
+// same property, so both forms are listed.
+or {
+  `$_.innerHTML = $_`,
+  `$_.innerHTML += $_`,
+  `$_.outerHTML = $_`,
+  `$_.outerHTML += $_`,
+  `$_.insertAdjacentHTML`,
+  `$_.setHTMLUnsafe`,
+  `$_.createContextualFragment`,
+  `document.write`,
+  `document.writeln`
+} as $use where {
+  register_diagnostic(span=$use, message="Titles and names are written by other people. Use textContent, so that they can never become part of the page.")
+}
