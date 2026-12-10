@@ -28,13 +28,14 @@ pnpm build
 
 The core gives the same answer for the same input, always. That is why a mushroom stays in its place between two visits. Use `randomFrom(seed)` instead of `Math.random()`.
 
+The larger decisions, and the alternatives we turned down, are in [`docs/adr`](docs/adr/README.md).
+
 ## How a change travels
 
 1. Pick an issue and say that you are working on it.
 2. Branch from `dev`: `<type>/<issue>-<short-name>`, for example `feat/4-event-format`.
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org) and a body that says why and what. The template is [`.gitmessage`](.gitmessage), and the allowed types and scopes are in [`commitlint.config.ts`](commitlint.config.ts).
 4. Open a pull request into `dev` with `Closes #<issue>`. Its title becomes the commit message, so keep it within 72 characters.
-
 5. `CI passed` has to be green. It covers lint, types, tests, build, commit messages and the title. Nobody can push to `dev` or `main` directly, the maintainer included.
 
 `dev` collects finished work. `main` only receives `dev`, when there is a release.
