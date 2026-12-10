@@ -1,65 +1,130 @@
 import { byTime } from '../by-time.ts';
-import { cellsUntil } from './beds.ts';
-import { COAST } from './cells.ts';
 
-/** A moment when an island reached a new bed. The first one is its beginning. */
-export type Growth = { readonly id: string; readonly date: string; readonly lastBed: number };
+/** A moment when the land of an island grew. The first one is its beginning. */
+export type Growth = { readonly id: string; readonly date: string; readonly radius: number };
 
-type Point = { readonly x: number; readonly z: number };
+/** The middle of an island, and the distance from there to its outermost coast. */
+export type Site = { readonly x: number; readonly z: number; readonly radius: number };
 
-/** The middle of an island, and how far from there the sea belongs to it. */
-export type Site = Point & { readonly room: number };
+type Drifting = { x: number; z: number; radius: number };
 
-const MIDDLE: Point = { x: 0, z: 0 };
-
-/**
- * Room is given three beds at a time, so an island can become about three times
- * as large before it asks for more. With less, islands move more often. With
- * more, small ones get lost in an empty sea.
- */
-const BEDS_AT_ONCE = 3;
-/** Open water between the rooms of two islands. */
-const WATER = 2;
-/** What grows at the foot of a mushroom on the coast can stand a little outside. */
-const EDGE = 1;
-/** Turning by this angle each time never points in the same direction twice. */
-const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-const STEP = 1.2;
+/** Open water between the coasts of two neighbours. It is the same everywhere. */
+export const WATER = 4;
+/** How strongly islands are drawn together while they make room. */
+const PULL = 0.002;
+const ROUNDS_WITH_PULL = 200;
+const MOST_ROUNDS = 1000;
+/** Islands may be this much too close, which nobody can see. */
+const CLOSE_ENOUGH = 0.001;
 
 /**
  * Gives every island its place by playing the garden's history again from the
- * start. Each island settles as close to the middle as those already there
- * allow. One that outgrows its room takes the closest free place that is large
- * enough, which can be where it already is. The others stay: nobody ever moves
- * because of somebody else.
- *
- * The size of the window plays no part here. Fitting the garden into it is the
- * work of the camera.
+ * start. A new island settles beside the others, as close to the middle as it
+ * can. When one grows, its coast pushes the neighbours away and they push
+ * theirs, like drifting continents, so the water between them stays as wide as
+ * it was. Large islands move less than small ones.
  */
 export function placeIslands(history: readonly Growth[]): ReadonlyMap<string, Site> {
-  const sites = new Map<string, Site>();
-  for (const { id, lastBed } of [...history].sort(byTime)) {
-    const now = sites.get(id) ?? MIDDLE;
-    const others = [...sites].filter(([other]) => other !== id).map(([, site]) => site);
-    sites.set(id, closestFreeSite(now, roomFor(lastBed), others));
+  const islands = new Map<string, Drifting>();
+  for (const { id, radius } of [...history].sort(byTime)) {
+    const all = [...islands.values()];
+    const grown = islands.get(id);
+    if (grown) {
+      grown.radius = radius;
+      makeRoom(all);
+    } else {
+      islands.set(id, { ...closestFreeSpot(radius, all), radius });
+    }
   }
-  return sites;
+  return islands;
 }
 
-/** Looks around a point in a widening spiral, beginning with the point itself. */
-function closestFreeSite(from: Point, room: number, others: readonly Site[]): Site {
-  for (let step = 0; ; step++) {
-    const far = STEP * Math.sqrt(step);
-    const angle = step * GOLDEN_ANGLE;
-    const site = { x: from.x + Math.cos(angle) * far, z: from.z + Math.sin(angle) * far, room };
-    if (isFree(site, others)) return site;
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.z - b.z);
+type Point = { readonly x: number; readonly z: number };
+
+const weight = ({ radius }: Site): number => radius ** 2;
+
+/** The point the garden balances on. */
+function middleOf(islands: readonly Site[]): Point {
+  const total = islands.reduce((sum, island) => sum + weight(island), 0);
+  return {
+    x: islands.reduce((sum, island) => sum + island.x * weight(island), 0) / total,
+    z: islands.reduce((sum, island) => sum + island.z * weight(island), 0) / total,
+  };
+}
+
+function closestFreeSpot(radius: number, islands: readonly Site[]): Point {
+  const [first] = islands;
+  if (!first) return { x: 0, z: 0 };
+
+  // Beyond the easternmost coast there is always room.
+  const east = islands.reduce((a, b) => (b.x + b.radius > a.x + a.radius ? b : a), first);
+  let best: Point = { x: east.x + east.radius + WATER + radius, z: east.z };
+
+  const middle = middleOf(islands);
+  const isFree = (spot: Point) =>
+    islands.every(
+      (island) => distance(spot, island) >= island.radius + WATER + radius - CLOSE_ENOUGH,
+    );
+  for (const [i, a] of islands.entries()) {
+    for (const b of islands.slice(i + 1)) {
+      for (const spot of spotsBeside(a, b, radius)) {
+        if (distance(spot, middle) < distance(best, middle) && isFree(spot)) best = spot;
+      }
+    }
+  }
+  return best;
+}
+
+/** The two places that are exactly one stretch of water away from both islands. */
+function spotsBeside(a: Site, b: Site, radius: number): Point[] {
+  const apart = distance(a, b);
+  const fromA = a.radius + WATER + radius;
+  const fromB = b.radius + WATER + radius;
+  if (apart > fromA + fromB || apart < Math.abs(fromA - fromB)) return [];
+  const along = (fromA ** 2 - fromB ** 2 + apart ** 2) / (2 * apart);
+  const aside = Math.sqrt(Math.max(0, fromA ** 2 - along ** 2));
+  const [x, z] = [(b.x - a.x) / apart, (b.z - a.z) / apart];
+  return [1, -1].map((side) => ({
+    x: a.x + x * along - z * aside * side,
+    z: a.z + z * along + x * aside * side,
+  }));
+}
+
+function makeRoom(islands: readonly Drifting[]): void {
+  for (let round = 0; round < MOST_ROUNDS; round++) {
+    // Without the pull, islands that were pushed aside would leave wide gaps.
+    const pulling = round < ROUNDS_WITH_PULL;
+    if (pulling) drawTogether(islands);
+    const closest = pushApart(islands);
+    if (!pulling && closest < CLOSE_ENOUGH) return;
   }
 }
 
-const isFree = ({ x, z, room }: Site, others: readonly Site[]): boolean =>
-  others.every((other) => Math.hypot(other.x - x, other.z - z) >= other.room + room + WATER);
+function drawTogether(islands: readonly Drifting[]): void {
+  const middle = middleOf(islands);
+  for (const island of islands) {
+    island.x += (middle.x - island.x) * PULL;
+    island.z += (middle.z - island.z) * PULL;
+  }
+}
 
-function roomFor(lastBed: number): number {
-  const reserved = Math.ceil((lastBed + 1) / BEDS_AT_ONCE) * BEDS_AT_ONCE - 1;
-  return Math.sqrt(cellsUntil(reserved) / Math.PI) + COAST + EDGE;
+/** Moves every two islands apart that are too close, and returns the worst case. */
+function pushApart(islands: readonly Drifting[]): number {
+  let worst = 0;
+  for (const [i, a] of islands.entries()) {
+    for (const b of islands.slice(i + 1)) {
+      const apart = distance(a, b);
+      const missing = a.radius + WATER + b.radius - apart;
+      if (missing <= 0) continue;
+      worst = Math.max(worst, missing);
+      const [x, z] = [((b.x - a.x) / apart) * missing, ((b.z - a.z) / apart) * missing];
+      const share = weight(b) / (weight(a) + weight(b));
+      a.x -= x * share;
+      a.z -= z * share;
+      b.x += x * (1 - share);
+      b.z += z * (1 - share);
+    }
+  }
+  return worst;
 }

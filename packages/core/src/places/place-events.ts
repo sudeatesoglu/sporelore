@@ -2,6 +2,7 @@ import { byTime } from '../by-time.ts';
 import type { GardenEvent, Island } from '../garden-data.ts';
 import { randomFrom } from '../random.ts';
 import { bedAt } from './beds.ts';
+import type { Cell } from './cells.ts';
 import { Ground } from './ground.ts';
 import type { Growth } from './place-islands.ts';
 
@@ -10,7 +11,9 @@ export type Place = { readonly x: number; readonly z: number };
 
 export type PlacedEvents = {
   readonly places: ReadonlyMap<string, Place>;
-  /** Every moment when the island reached a new bed. */
+  /** The land above the water, from the middle outwards. */
+  readonly land: readonly Cell[];
+  /** Every moment when the land grew. */
   readonly history: readonly Growth[];
 };
 
@@ -41,23 +44,26 @@ export function placeEvents(island: Island): PlacedEvents {
   const ground = new Ground(island.id);
   const places = new Map<string, Place>();
 
-  const history: Growth[] = [{ id: island.id, date: island.date, lastBed: 0 }];
+  let land = ground.land();
+  let bedOfLand = ground.lastBed;
+  const history: Growth[] = [{ id: island.id, date: island.date, radius: radiusOf(land) }];
   let taken = 0;
   for (const event of whole) {
     places.set(event.id, placeOnGround(event, ground, bedAt(taken), places));
     taken += cellsFor(event);
-    if (ground.lastBed > (history.at(-1)?.lastBed ?? 0)) {
-      // Work from before the island began came with it, when it began.
-      const cameAlong = event.date < island.date;
-      history.push({
-        id: island.id,
-        date: cameAlong ? island.date : event.date,
-        lastBed: ground.lastBed,
-      });
-    }
+    if (ground.lastBed === bedOfLand) continue;
+    bedOfLand = ground.lastBed;
+    land = ground.land();
+    // Work from before the island began came with it, when it began.
+    const cameAlong = event.date < island.date;
+    history.push({
+      id: island.id,
+      date: cameAlong ? island.date : event.date,
+      radius: radiusOf(land),
+    });
   }
   placeParts(events, places);
-  return { places, history };
+  return { places, land, history };
 }
 
 function placeOnGround(
@@ -73,6 +79,13 @@ function placeOnGround(
   const cell = (solved && ground.takeNear(solved, bed)) ?? ground.takeAny(bed, random);
   return { x: cell.x + sway(random), z: cell.z + sway(random) };
 }
+
+/** Distance from the middle to the outermost corner of the land. */
+const radiusOf = (land: readonly Cell[]): number =>
+  land.reduce(
+    (most, { x, z }) => Math.max(most, Math.hypot(Math.abs(x) + 0.5, Math.abs(z) + 0.5)),
+    0,
+  );
 
 const sway = (random: () => number): number => (random() * 2 - 1) * SWAY;
 

@@ -4,8 +4,8 @@ import { randomFrom } from '../random.ts';
 import { bedAt, cellsUntil } from './beds.ts';
 import { cellsOf } from './cells.ts';
 import { type Place, placeEvents } from './place-events.ts';
-import { type PlacedIsland, placeGarden } from './place-garden.ts';
-import { placeIslands } from './place-islands.ts';
+import { placeGarden } from './place-garden.ts';
+import { placeIslands, WATER } from './place-islands.ts';
 
 // These are property tests: instead of a few examples, each rule is checked on
 // many made-up gardens. The gardens are random but the same in every run.
@@ -162,6 +162,59 @@ describe('mushrooms', () => {
   });
 });
 
+describe('the land', () => {
+  const landAfter = (size: number) => {
+    const island = grownIsland('tea', 600);
+    return placeEvents({ ...island, events: island.events.slice(0, size) }).land;
+  };
+
+  it('grows with the number of mushrooms', () => {
+    const sizes = [0, 25, 50, 100, 200, 400, 600];
+    const areas = sizes.map((size) => landAfter(size).length);
+    for (const [i, area] of areas.entries()) {
+      if (i > 0) expect(area).toBeGreaterThan(areas[i - 1] ?? 0);
+    }
+    expect((areas.at(-1) ?? 0) / (areas.at(-3) ?? 1)).toBeGreaterThan(2);
+  });
+
+  it('only ever grows, in small steps', () => {
+    let before = landAfter(60);
+    for (let size = 61; size <= 600; size += 1) {
+      const land = landAfter(size);
+      expect(land.slice(0, before.length)).toEqual(before);
+      // A stump can reach into the next bed, so a step is two beds at most.
+      expect(land.length / before.length).toBeLessThan(1.75);
+      before = land;
+    }
+  });
+
+  it.each(seeds)('carries everything on %s', (seed) => {
+    const { land, places } = placeEvents(grownIsland(seed, 250));
+    const cells = new Set(land.map(({ x, z }) => `${x},${z}`));
+    for (const { x, z } of places.values()) {
+      expect(cells).toContain(`${Math.round(x) + 0},${Math.round(z) + 0}`);
+    }
+  });
+
+  it.each(seeds)('is in one piece on %s', (seed) => {
+    const { land } = placeEvents(grownIsland(seed, 250));
+    const left = new Set(land.map(({ x, z }) => `${x},${z}`));
+    const reached = [{ x: 0, z: 0 }];
+    for (const { x, z } of reached) {
+      for (const [dx, dz] of [
+        [0, 0],
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ] as const) {
+        if (left.delete(`${x + dx},${z + dz}`)) reached.push({ x: x + dx, z: z + dz });
+      }
+    }
+    expect([...left]).toEqual([]);
+  });
+});
+
 describe('parts of a pull request', () => {
   const pull = eventAt(10, 'pull', 'pull-request');
   const review = eventAt(12, 'review', 'review', { belongsTo: 'pull' });
@@ -208,78 +261,77 @@ describe('islands', () => {
   const sitesOf = (list: readonly Island[]) =>
     new Map(placeGarden(garden(list)).map(({ island, x, z }) => [island.id, { x, z }]));
 
-  it('never touch, with everything on them', () => {
+  it('have the same stretch of water between neighbours', () => {
     const placed = placeGarden(garden(islands));
     expect(placed).toHaveLength(islands.length);
-    for (const [i, a] of placed.entries()) {
-      for (const place of a.places.values()) {
-        expect(Math.hypot(place.x, place.z)).toBeLessThan(a.room);
-      }
-      for (const b of placed.slice(i + 1)) {
-        expect(distance(a, b)).toBeGreaterThan(a.room + b.room);
-      }
+    for (const a of placed) {
+      const gaps = placed
+        .filter((b) => b !== a)
+        .map((b) => distance(a, b) - a.radius - b.radius)
+        .sort((one, other) => one - other);
+      // Two neighbours each, and nobody closer.
+      expect(gaps[0]).toBeGreaterThan(WATER - 0.01);
+      expect(gaps[1]).toBeLessThan(WATER + 0.5);
     }
   });
 
   it('never move when a new one appears', () => {
     const before = sitesOf(islands);
-    const newest = { ...grownIsland('newest', 200), date: dateAt(9000) };
+    const newest = islandWith('newest', [], 9000);
     const after = sitesOf([newest, ...islands]);
     expect(after.size).toBe(before.size + 1);
     for (const [id, site] of before) expect(after.get(id)).toEqual(site);
   });
 
   it('do not depend on the order in the file', () => {
-    expect([...sitesOf(islands.toReversed())].sort()).toEqual([...sitesOf(islands)].sort());
+    const sites = sitesOf(islands.toReversed());
+    for (const [id, site] of sitesOf(islands)) expect(at(sites, id)).toEqual(site);
   });
 
-  it('only ever move because they have outgrown their own room', () => {
+  it('make room when a neighbour grows', () => {
+    const growth = (id: string, hour: number, radius: number) => ({
+      id,
+      date: dateAt(hour),
+      radius,
+    });
+    const start = [growth('large', 0, 10), growth('small', 1, 2)];
+    const before = placeIslands(start);
+    const after = placeIslands([...start, growth('large', 2, 15)]);
+    const gap = (sites: typeof before) => {
+      const [large, small] = [sites.get('large'), sites.get('small')];
+      if (!large || !small) throw new Error('An island is missing.');
+      return distance(large, small) - large.radius - small.radius;
+    };
+    expect(gap(before)).toBeCloseTo(WATER, 2);
+    expect(gap(after)).toBeCloseTo(WATER, 2);
+    const moved = (id: string) => {
+      const [from, to] = [before.get(id), after.get(id)];
+      return from && to ? distance(from, to) : Number.NaN;
+    };
+    expect(moved('small')).toBeGreaterThan(moved('large') * 10);
+  });
+
+  it('drift instead of jumping', () => {
     const last = Math.max(
       ...islands.flatMap(({ events }) => events.map((e) => Date.parse(e.date))),
     );
-    let before = new Map<string, PlacedIsland>();
-    let grown = 0;
+    let before = new Map<string, Place>();
+    const moves: number[] = [];
     for (let hour = 0; START + hour * 3_600_000 <= last; hour += 5) {
-      const now = islands
-        .filter(({ date }) => date <= dateAt(hour))
-        .map((island) => ({
-          ...island,
-          events: island.events.filter(({ date }) => date <= dateAt(hour)),
-        }));
-      const placed = new Map(placeGarden(garden(now)).map((one) => [one.island.id, one]));
-      for (const [id, { x, z, room }] of before) {
-        const after = placed.get(id);
-        if (after?.room === room) expect([id, after.x, after.z]).toEqual([id, x, z]);
-        else grown++;
-      }
-      before = placed;
+      const now = sitesOf(
+        islands
+          .filter(({ date }) => date <= dateAt(hour))
+          .map((island) => ({
+            ...island,
+            events: island.events.filter(({ date }) => date <= dateAt(hour)),
+          })),
+      );
+      for (const [id, site] of before) moves.push(distance(site, at(now, id)));
+      before = now;
     }
-    expect(grown).toBeGreaterThan(0);
-  });
-
-  it('move no further than they have to', () => {
-    const crowd = Array.from({ length: 12 }, (_, i) => ({
-      id: `i${i}`,
-      date: dateAt(i),
-      lastBed: 0,
-    }));
-    const before = placeIslands(crowd);
-    const after = placeIslands([...crowd, { id: 'i11', date: dateAt(99), lastBed: 3 }]);
-    const [from, to] = [before.get('i11'), after.get('i11')];
-    if (!from || !to) throw new Error('The island is missing.');
-    expect(to.room).toBeGreaterThan(from.room);
-    expect(distance(from, to)).toBeLessThan(from.room + to.room);
-  });
-
-  it('spread where they are when the sea around them is free', () => {
-    const growth = (id: string, hour: number, lastBed: number) => ({
-      id,
-      date: dateAt(hour),
-      lastBed,
-    });
-    const alone = placeIslands([growth('tea', 0, 0), growth('tea', 1, 9)]).get('tea');
-    expect(alone).toMatchObject({ x: 0, z: 0 });
-    expect(alone?.room).toBeGreaterThan(10);
+    moves.sort((a, b) => a - b);
+    expect(moves[Math.floor(moves.length / 2)]).toBeLessThan(0.5);
+    expect(moves[Math.floor(moves.length * 0.95)]).toBeLessThan(3);
   });
 
   it('bring along the work from before they began', () => {
@@ -304,30 +356,30 @@ describe('placeGarden', () => {
       islands: [island],
     });
     const short = (n: number) => Number(n.toFixed(6));
-    expect(short(placed?.room ?? 0)).toMatchInlineSnapshot(`7.870883`);
+    expect(short(placed?.radius ?? 0)).toMatchInlineSnapshot(`5.147815`);
     expect(
       [...(placed?.places ?? [])].map(([id, { x, z }]) => [id, short(x), short(z)]),
     ).toMatchInlineSnapshot(`
       [
         [
           "issue",
-          -0.039971,
-          -1.988409,
+          0.960029,
+          -0.988409,
         ],
         [
           "pull",
-          -1.080074,
-          -1.892481,
+          -0.080074,
+          -0.892481,
         ],
         [
           "release",
-          0,
+          -2,
           0,
         ],
         [
           "commit",
-          -1.120073,
-          -1.454303,
+          -0.120073,
+          -0.454303,
         ],
       ]
     `);
