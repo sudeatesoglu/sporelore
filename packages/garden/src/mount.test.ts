@@ -1,17 +1,73 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { mountGarden } from './mount.ts';
 
+const garden = (ownerName: string, titles: string[]) =>
+  JSON.stringify({
+    version: 1,
+    collectedAt: '2026-05-02T00:00:00Z',
+    owner: { name: ownerName, link: 'https://github.com/octocat' },
+    islands: [
+      {
+        id: 'island',
+        name: 'hello',
+        link: 'https://github.com/octocat/hello',
+        events: titles.map((title, i) => ({
+          id: `event-${i}`,
+          kind: 'commit',
+          title,
+          date: '2026-05-01T09:30:00Z',
+          link: 'https://github.com/octocat/hello',
+        })),
+      },
+    ],
+  });
+
 describe('mountGarden', () => {
+  let host: HTMLElement;
+  beforeEach(() => {
+    host = document.createElement('div');
+  });
+
   it('leaves the page as it found it', () => {
-    const host = document.createElement('div');
     host.innerHTML = '<span>mine</span>';
     const before = host.innerHTML;
-
-    const unmount = mountGarden(host);
-    expect(host.textContent).toContain('Nothing has grown here yet.');
-
+    const unmount = mountGarden(host, garden('Octo', ['one']));
+    expect(host.innerHTML).not.toBe(before);
     unmount();
     expect(host.innerHTML).toBe(before);
+  });
+
+  it('says what has grown', () => {
+    mountGarden(host, garden('Octo', ['one', 'two']));
+    expect(host.textContent).toBe('Octo: 2 mushrooms on 1 island.');
+  });
+
+  it('is calm about an empty garden', () => {
+    mountGarden(host, garden('Octo', []));
+    expect(host.textContent).toBe('Nothing has grown here yet.');
+    expect(host.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('explains a newer file instead of staying blank', () => {
+    mountGarden(host, '{"version": 2}');
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('Update sporelore');
+  });
+
+  it('shows text from other people as text', () => {
+    const name = '<img src=x onerror=alert(1)>';
+    mountGarden(host, garden(name, ['one']));
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.textContent).toContain(name);
+  });
+
+  it('shows text from other people as text in an error too', () => {
+    const id = '<img src=x onerror=alert(1)>';
+    mountGarden(
+      host,
+      garden('Octo', ['one']).replace('"event-0"', JSON.stringify(id)).replace('commit', 'tree'),
+    );
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('[role=alert]')?.textContent).toContain(id);
   });
 });
