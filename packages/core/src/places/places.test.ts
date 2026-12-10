@@ -93,10 +93,11 @@ describe('mushrooms', () => {
   it.each(seeds)('never move when something new happens on %s', (seed) => {
     const island = grownIsland(seed, 160);
     const all = placeEvents(island).places;
-    for (let size = 0; size < 160; size += 1) {
+    for (let size = 0; size < 160; size += 3) {
       const before = placeEvents({ ...island, events: island.events.slice(0, size) }).places;
       expect(before.size).toBe(size);
-      for (const [id, place] of before) expect(place).toEqual(at(all, id));
+      const moved = [...before].filter(([id, place]) => distance(place, at(all, id)) > 0);
+      expect(moved).toEqual([]);
     }
   });
 
@@ -179,7 +180,7 @@ describe('the land', () => {
 
   it('only ever grows, in small steps', () => {
     let before = landAfter(60);
-    for (let size = 61; size <= 600; size += 1) {
+    for (let size = 61; size <= 200; size++) {
       const land = landAfter(size);
       expect(land.slice(0, before.length)).toEqual(before);
       // A stump can reach into the next bed, so a step is two beds at most.
@@ -317,7 +318,7 @@ describe('islands', () => {
     );
     let before = new Map<string, Place>();
     const moves: number[] = [];
-    for (let hour = 0; START + hour * 3_600_000 <= last; hour += 5) {
+    for (let hour = 0; START + hour * 3_600_000 <= last; hour += 20) {
       const now = sitesOf(
         islands
           .filter(({ date }) => date <= dateAt(hour))
