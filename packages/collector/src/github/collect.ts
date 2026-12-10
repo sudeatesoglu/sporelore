@@ -1,4 +1,10 @@
-import { GARDEN_VERSION, type GardenData, type GardenEvent, type Island } from '@sporelore/core';
+import {
+  byTime,
+  GARDEN_VERSION,
+  type GardenData,
+  type GardenEvent,
+  type Island,
+} from '@sporelore/core';
 import { CollectError } from '../collect-error.ts';
 import type { Ask } from './client.ts';
 import {
@@ -156,8 +162,6 @@ async function collectIsland(
     ...releases.flatMap((release) => releaseEvents(repository, release)),
   ];
   // A fixed order keeps the file the same when nothing has happened.
-  events.sort((a, b) => compare(a.date, b.date) || compare(a.id, b.id));
+  events.sort(byTime);
   return islandOf(repository, events, partial);
 }
-
-const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);

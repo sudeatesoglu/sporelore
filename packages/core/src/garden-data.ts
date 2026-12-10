@@ -26,6 +26,8 @@ export type GardenData = {
 export type Island = {
   readonly id: string;
   readonly name: string;
+  /** When it began. It decides who settles first, so it never changes. */
+  readonly date: string;
   readonly link: string;
   readonly about?: string;
   readonly website?: string;

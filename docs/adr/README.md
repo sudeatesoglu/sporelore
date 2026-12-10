@@ -21,3 +21,4 @@ Accepted records are not rewritten. When a decision changes, write a new ADR and
 | --- | --- | --- |
 | [0001](0001-static-page-fed-by-a-scheduled-job.md) | A static page fed by a scheduled job | Accepted |
 | [0002](0002-one-event-format-for-every-source.md) | One event format for every source | Accepted |
+| [0003](0003-places-from-replaying-history.md) | Places come from replaying history | Proposed |
