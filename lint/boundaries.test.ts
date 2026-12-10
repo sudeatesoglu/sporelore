@@ -61,9 +61,38 @@ const cases: Case[] = [
     code: "export { hash } from '@sporelore/core';\n",
     caughtBy: null,
   },
+  ...[
+    ['text as text', 'export const show = (p: Element, t: string) => p.append(t);', null],
+    [
+      'HTML from text',
+      'export const show = (p: Element, t: string) => { p.innerHTML = t; };',
+      PLUGIN,
+    ],
+    ['more HTML', 'export const show = (p: Element, t: string) => { p.innerHTML += t; };', PLUGIN],
+    [
+      'replaced HTML',
+      'export const show = (p: Element, t: string) => { p.outerHTML = t; };',
+      PLUGIN,
+    ],
+    ['written HTML', 'export const show = (t: string) => document.write(t);', PLUGIN],
+    [
+      'HTML next to it',
+      "export const show = (p: Element, t: string) => p.insertAdjacentHTML('beforeend', t);",
+      PLUGIN,
+    ],
+  ].flatMap(([what, code, caughtBy]) =>
+    ['packages/garden', 'apps/web'].map(
+      (place): Case => ({
+        what: `${place}: ${what}`,
+        file: `${place}/src/${what?.replaceAll(' ', '-')}.ts`,
+        code: `${code}\n`,
+        caughtBy: caughtBy ?? null,
+      }),
+    ),
+  ),
 ];
 
-describe('package borders', () => {
+describe('our own lint rules', () => {
   let folder = '';
   const found = new Map<string, string[]>();
 
@@ -80,7 +109,13 @@ describe('package borders', () => {
 
     const run = spawnSync(
       process.execPath,
-      [join(root, 'node_modules/@biomejs/biome/bin/biome'), 'lint', '--reporter=json', 'packages'],
+      [
+        join(root, 'node_modules/@biomejs/biome/bin/biome'),
+        'lint',
+        '--reporter=json',
+        'packages',
+        'apps',
+      ],
       { cwd: folder, encoding: 'utf8' },
     );
     const report = JSON.parse(run.stdout);

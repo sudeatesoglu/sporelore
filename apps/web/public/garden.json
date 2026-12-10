@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "collectedAt": "2026-05-04T03:00:00Z",
+  "owner": { "name": "The Octocat", "link": "https://github.com/octocat" },
+  "islands": [
+    {
+      "id": "example:tea-timer",
+      "name": "tea-timer",
+      "link": "https://github.com/octocat/tea-timer",
+      "about": "Tells you when the tea is ready",
+      "events": [
+        {
+          "id": "example:issue-1",
+          "kind": "issue",
+          "title": "The bell rings twice",
+          "date": "2026-05-01T09:30:00Z",
+          "link": "https://github.com/octocat/tea-timer/issues/1",
+          "labels": ["bug"],
+          "progress": { "state": "done", "on": "2026-05-02T16:05:00Z" }
+        },
+        {
+          "id": "example:pull-2",
+          "kind": "pull-request",
+          "title": "fix: ring the bell once",
+          "date": "2026-05-02T10:00:00Z",
+          "link": "https://github.com/octocat/tea-timer/pull/2",
+          "size": 14,
+          "progress": { "state": "done", "on": "2026-05-02T16:05:00Z" },
+          "solves": ["example:issue-1"]
+        },
+        {
+          "id": "example:commit-3",
+          "kind": "commit",
+          "title": "fix: ring the bell once",
+          "date": "2026-05-02T09:58:00Z",
+          "link": "https://github.com/octocat/tea-timer/pull/2/commits",
+          "belongsTo": "example:pull-2"
+        },
+        {
+          "id": "example:issue-4",
+          "kind": "issue",
+          "title": "Add a setting for green tea",
+          "date": "2026-05-03T20:12:00Z",
+          "link": "https://github.com/octocat/tea-timer/issues/4",
+          "labels": ["enhancement"],
+          "progress": { "state": "open" }
+        }
+      ]
+    }
+  ]
+}

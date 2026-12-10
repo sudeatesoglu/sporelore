@@ -144,6 +144,10 @@
           }
         }
       }
+    },
+    {
+      "includes": ["packages/garden/src/**", "apps/*/src/**", "!**/*.test.ts"],
+      "plugins": ["./lint/no-text-as-html.grit"]
     }
   ]
 }
