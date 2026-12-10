@@ -38,6 +38,8 @@ The core gives the same answer for the same input, always. That is why a mushroo
 
 The collector and the garden share one file. [`docs/garden-data.md`](docs/garden-data.md) describes it.
 
+Want to add a mushroom? [`docs/species.md`](docs/species.md) shows how.
+
 The larger decisions, and the alternatives we turned down, are in [`docs/adr`](docs/adr/README.md).
 
 ## How a change travels

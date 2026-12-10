@@ -1,4 +1,4 @@
-import { hash, randomFrom } from '../random.ts';
+import { randomFrom } from '../random.ts';
 
 /** A square of ground, one unit wide, seen from the middle of its island. */
 export type Cell = {
@@ -33,7 +33,7 @@ export function cellsOf(islandId: string, count: number): Cell[] {
     for (let z = -reach; z <= reach; z++) {
       const angle = Math.atan2(z, x);
       const bays = TWO_BAYS * Math.sin(2 * angle + two) + THREE_BAYS * Math.sin(3 * angle + three);
-      const rough = (hash(`${islandId} ${cellKey(x, z)}`) / 2 ** 32) * ROUGHNESS;
+      const rough = randomFrom(`${islandId} ${cellKey(x, z)}`)() * ROUGHNESS;
       const far = Math.hypot(x, z) * (1 + bays) + rough;
       // Past this line some cells are missing from the square, so the order
       // would change as the square grows.

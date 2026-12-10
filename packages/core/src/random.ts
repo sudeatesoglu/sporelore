@@ -6,7 +6,11 @@
  * function moves every mushroom in every garden.
  */
 
-/** Turns any text into a whole number from 0 to 2^32 - 1 (FNV-1a). */
+/**
+ * Turns any text into a whole number from 0 to 2^32 - 1 (FNV-1a). Texts that
+ * differ only at the end get numbers close to each other, so this is a seed and
+ * not a random number. For a random number, use randomFrom(text)().
+ */
 export function hash(text: string): number {
   let value = 2166136261;
   for (let i = 0; i < text.length; i++) {

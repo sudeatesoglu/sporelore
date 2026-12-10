@@ -58,7 +58,7 @@ const cases: Case[] = [
   {
     what: 'garden: the core',
     file: 'packages/garden/src/core.ts',
-    code: "export { hash } from '@sporelore/core';\n",
+    code: "export { randomFrom } from '@sporelore/core';\n",
     caughtBy: null,
   },
   ...[
