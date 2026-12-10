@@ -6,15 +6,31 @@ export type SkinUniforms = {
   readonly uPixel: { value: number };
 };
 
-export type SkinOptions = {
+/** What a surface looks like. Plain data, so a species can describe its own. */
+export type Surface = {
+  /** Surfaces with the same name have to be the same surface. */
+  readonly name: string;
+  /**
+   * A few lines of shader code. They can read `p` (the place on the shape, from
+   * markParts), `r` and `a` (the same seen from above: distance from the middle
+   * and angle), `w` (the place in the garden) and `s` (a random number for each
+   * copy). They change `c` (the colour), `H` (the height of bumps), `R` (added
+   * to the roughness) and `E` (light of its own).
+   */
+  readonly paint: string;
   /** 0 is a mirror, 1 is chalk. */
   readonly roughness: number;
   /** Depth of the painted bumps. */
   readonly bump?: number;
-  /** Leaves and blades are thin, so both of their sides are seen. */
-  readonly bothSides?: boolean;
+  /**
+   * Which sides are seen: only the front of closed shapes, both sides of open
+   * ones, or thin leaves, which light shines through.
+   */
+  readonly sides?: 'front' | 'both' | 'thin';
   /** How much of the surrounding light the surface picks up. */
   readonly surroundings?: number;
+  /** How far the rim moves up and down, differently for each copy. */
+  readonly wave?: number;
 };
 
 /** A colour as it has to be written in a shader. */
@@ -62,22 +78,22 @@ vec3 bumped(vec3 position, vec3 normal, float height, float face) {
 
 /**
  * A surface that is painted by a few lines of shader code instead of a picture.
- * Nothing has to be downloaded, and it stays sharp at any distance.
- *
- * The lines can read `p` (the place on the shape, from markParts), `w` (the
- * place in the garden) and `s` (a random number for each copy). They change `c`
- * (the colour) and `H` (the height of bumps). Light and shadow are still worked
- * out by Three.js.
+ * Nothing has to be downloaded, and it stays sharp at any distance. Light and
+ * shadow are still worked out by Three.js.
  */
-export function skin(
-  name: string,
-  paint: string,
-  uniforms: SkinUniforms,
-  { roughness, bump = 0.02, bothSides = false, surroundings = 1 }: SkinOptions,
-): MeshStandardMaterial {
+export function skin(surface: Surface, uniforms: SkinUniforms): MeshStandardMaterial {
+  const {
+    name,
+    paint,
+    roughness,
+    bump = 0.02,
+    sides = 'front',
+    surroundings = 1,
+    wave = 0,
+  } = surface;
   const material = new MeshStandardMaterial({
     roughness,
-    side: bothSides ? DoubleSide : FrontSide,
+    side: sides === 'front' ? FrontSide : DoubleSide,
     envMapIntensity: surroundings,
   });
   // Three.js reuses compiled shaders of equal materials. It cannot see that the
@@ -101,6 +117,8 @@ export function skin(
         vWorld = position;
         #ifdef USE_INSTANCING
           vCopy = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 437.585);
+          float rim = dot(aPart.xz, aPart.xz), around = atan(aPart.z, aPart.x);
+          transformed.y += ${wave.toFixed(3)} * rim * (sin(around * 3. + vCopy * 40.) + .5 * sin(around * 5. + vCopy * 90.));
           vWorld = (instanceMatrix * vec4(transformed, 1.)).xyz;
         #endif`,
       );
@@ -111,7 +129,8 @@ export function skin(
         varying vec3 vPart, vWorld;
         varying float vCopy;
         uniform float uPixel;
-        float H;
+        float H, R;
+        vec3 E;
         ${NOISE}`,
       )
       .replace(
@@ -119,20 +138,32 @@ export function skin(
         `#include <color_fragment>
         {
           H = 0.;
+          R = 0.;
+          E = vec3(0.);
           vec3 c = diffuseColor.rgb, p = vPart, w = vWorld;
-          float s = vCopy;
+          float s = vCopy, r = length(p.xz), a = atan(p.z, p.x);
           ${paint}
           diffuseColor.rgb = max(c, 0.);
           H *= ${bump.toFixed(4)} * (1. - smoothstep(.012, .05, uPixel));
         }`,
       )
       .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = clamp(roughnessFactor + R, .08, 1.);`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        totalEmissiveRadiance += E;`,
+      )
+      .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         // Three.js lights the back of a leaf as if it faced the ground. Light
         // shines through something so thin, so both sides are equally bright.
-        ${bothSides ? 'normal *= faceDirection;' : ''}
-        normal = bumped(-vViewPosition, normal, H, ${bothSides ? '1.' : 'faceDirection'});`,
+        ${sides === 'thin' ? 'normal *= faceDirection;' : ''}
+        normal = bumped(-vViewPosition, normal, H, ${sides === 'thin' ? '1.' : 'faceDirection'});`,
       );
   };
   return material;

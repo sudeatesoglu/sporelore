@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The species of Sporelore</title>
+    <meta name="description" content="Every mushroom that can grow in a Sporelore garden." />
+    <style>
+      body {
+        margin: 0 auto;
+        max-width: 80rem;
+        padding: 2rem;
+        background: #dfe8da;
+        color: #1d2f27;
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      ul {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+        gap: 2rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+      }
+      h2 {
+        margin: 0.5rem 0 0;
+        font-size: 1.1rem;
+      }
+      p {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>The species</h1>
+      <ul id="species"></ul>
+    </main>
+    <script type="module" src="/src/species.ts"></script>
+  </body>
+</html>
