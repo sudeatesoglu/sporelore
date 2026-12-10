@@ -1,6 +1,6 @@
 # ADR-0002: One event format for every source
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 
 ## Context

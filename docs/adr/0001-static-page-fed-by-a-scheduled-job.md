@@ -1,6 +1,6 @@
 # ADR-0001: A static page fed by a scheduled job
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 
 ## Context
