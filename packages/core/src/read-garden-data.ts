@@ -232,9 +232,13 @@ function date(from: Item, name: string): string {
  * visitor's browser. A name before the host ("https://github.com@evil.example")
  * and a backslash are refused too, because they hide where the link leads.
  */
+export function isSafeLink(text: string): boolean {
+  return /^https:\/\/[a-z\d._-]+(:\d+)?([/?#][^\s\\]*)?$/i.test(text);
+}
+
 function link(from: Item, name: string): string {
   const value = from.fields[name];
-  if (typeof value !== 'string' || !/^https:\/\/[a-z\d._-]+(:\d+)?([/?#][^\s\\]*)?$/i.test(value)) {
+  if (typeof value !== 'string' || !isSafeLink(value)) {
     throw wrong(from, name, 'a web address that starts with https://');
   }
   return value;

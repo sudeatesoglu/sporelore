@@ -15,6 +15,7 @@
   },
   "packageManager": "pnpm@12.14.0",
   "scripts": {
+    "collect": "node packages/collector/src/cli.ts",
     "dev": "pnpm --filter @sporelore/web dev",
     "lint": "biome check --error-on-warnings .",
     "lint:fix": "biome check --write .",

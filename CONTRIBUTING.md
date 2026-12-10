@@ -15,6 +15,14 @@ pnpm test
 pnpm build
 ```
 
+`pnpm dev` shows a small example garden. To see a real one, collect it first:
+
+```sh
+GITHUB_TOKEN=$(gh auth token) pnpm collect <username> --out apps/web/public/garden.json
+```
+
+This replaces the example, so run `git restore apps/web/public/garden.json` before you commit. `pnpm collect --help` lists the options. Only public repositories are read, whatever the token can see.
+
 ## Where things live
 
 | Folder | What it does | What it may not know |
