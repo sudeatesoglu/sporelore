@@ -1,6 +1,6 @@
 # ADR-0003: Places come from replaying history
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 
 ## Context
