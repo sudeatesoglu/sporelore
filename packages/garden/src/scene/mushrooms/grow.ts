@@ -50,8 +50,7 @@ export function growMushroom(
 }
 
 /** One of the colours the species has in nature, and no two exactly alike. */
-export function naturalColour(look: Look | undefined, random: () => number): Color {
-  const colours = look?.colours ?? [];
+export function naturalColour({ colours }: Look, random: () => number): Color {
   const colour = new Color(colours[Math.floor(random() * colours.length)]);
   return colour.offsetHSL(
     (random() - 0.5) * 0.02,

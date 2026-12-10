@@ -48,7 +48,7 @@ export function drawPortraits(
 function threeOf(look: LookId): Mushroom[] {
   const random = randomFrom(`portrait of ${look}`);
   // A button has no colour of its own, only that of what it will become.
-  const colours = LOOKS[look]?.colours.length ? LOOKS[look] : LOOKS['fly-agaric'];
+  const colours = LOOKS[look].colours.length > 0 ? LOOKS[look] : LOOKS['fly-agaric'];
   const still = look === 'turkey-tail';
   const apart = widthOf(look) * 1.1;
   return [-1, 0, 1].map((side) => ({
@@ -66,7 +66,7 @@ function threeOf(look: LookId): Mushroom[] {
 
 function widthOf(look: LookId): number {
   const box = new Box3();
-  for (const { shape } of LOOKS[look]?.build() ?? []) {
+  for (const { shape } of LOOKS[look].build()) {
     shape.computeBoundingBox();
     if (shape.boundingBox) box.union(shape.boundingBox);
   }

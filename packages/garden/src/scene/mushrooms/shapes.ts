@@ -228,9 +228,9 @@ export function warts(
 /** A smaller copy that leans away from the middle. */
 export const placed = (
   shape: BufferGeometry,
-  { size = 1, lean = 0, towards = 0, x = 0, z = 0 },
+  { size = 1, lean = 0, towards = 0, x = 0, y = 0, z = 0 },
 ): BufferGeometry =>
-  shape.clone().scale(size, size, size).rotateZ(-lean).rotateY(towards).translate(x, 0, z);
+  shape.clone().scale(size, size, size).rotateZ(-lean).rotateY(towards).translate(x, y, z);
 
 /**
  * Several mushrooms that grow from one spot: a straight one and smaller ones

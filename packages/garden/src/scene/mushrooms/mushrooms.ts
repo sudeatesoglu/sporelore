@@ -20,7 +20,7 @@ export function createMushrooms(mushrooms: readonly Mushroom[], uniforms: SkinUn
   };
 
   for (const [id, list] of Map.groupBy(mushrooms, ({ look }) => look)) {
-    for (const { shape, surface, colour } of LOOKS[id]?.build() ?? []) {
+    for (const { shape, surface, colour } of LOOKS[id].build()) {
       const fixed = colour === undefined ? undefined : new Color(colour);
       group.add(
         copies(
