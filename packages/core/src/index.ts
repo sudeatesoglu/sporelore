@@ -8,4 +8,4 @@ export {
   type Progress,
 } from './garden-data.ts';
 export { hash, randomFrom } from './random.ts';
-export { GardenDataError, readGardenData } from './read-garden-data.ts';
+export { GardenDataError, isSafeLink, readGardenData } from './read-garden-data.ts';
