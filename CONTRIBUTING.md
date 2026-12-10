@@ -4,7 +4,7 @@ Thank you for wanting to help. For anything bigger than a bug fix, please open a
 
 ## Set up
 
-You need Node.js 24 (22.12 is the minimum) and pnpm. Run `corepack enable` once to get the pnpm version this repository uses.
+You need Node.js 24 or newer and pnpm. Run `corepack enable` once to get the pnpm version this repository uses.
 
 ```sh
 pnpm install     # also installs the git hooks
@@ -34,6 +34,10 @@ The core gives the same answer for the same input, always. That is why a mushroo
 2. Branch from `dev`: `<type>/<issue>-<short-name>`, for example `feat/4-event-format`.
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org) and a body that says why and what. The template is [`.gitmessage`](.gitmessage), and the allowed types and scopes are in [`commitlint.config.ts`](commitlint.config.ts).
 4. Open a pull request into `dev` with `Closes #<issue>`. Its title becomes the commit message, so keep it within 72 characters.
+
+5. `CI passed` has to be green. It covers lint, types, tests, build, commit messages and the title. Nobody can push to `dev` or `main` directly, the maintainer included.
+
+`dev` collects finished work. `main` only receives `dev`, when there is a release.
 
 Small pull requests are easier to review than large ones. Tests come with the change.
 
