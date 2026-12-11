@@ -6,7 +6,11 @@ import type { Details } from './describe.ts';
 const DETAILS: Details = {
   title: 'fix: ring once',
   species: { name: 'Penny bun', latin: 'Boletus edulis', note: 'A note.' },
-  facts: ['Pull request in hello', '1 May 2026'],
+  kind: 'Pull request',
+  facts: [
+    { label: 'Island', value: 'hello' },
+    { label: 'Date', value: '1 May 2026' },
+  ],
   related: [{ label: 'Solves', events: [{ id: 'issue', title: 'fix: the bell rings twice' }] }],
   link: { text: 'Open on github.com', href: 'https://github.com/octocat/hello/pull/1' },
 };
@@ -29,9 +33,10 @@ describe('createCard', () => {
     expect(element.hidden).toBe(false);
     expect(element.querySelector('h2')?.textContent).toBe('fix: ring once');
     expect(element.querySelector('[lang=la]')?.textContent).toBe('Boletus edulis');
-    expect([...element.querySelectorAll('.sl-facts li')].map((li) => li.textContent)).toEqual(
-      DETAILS.facts,
-    );
+    expect(element.querySelector('.sl-eyebrow')?.textContent).toBe('Pull request');
+    expect(
+      [...element.querySelectorAll('.sl-facts dt, .sl-facts dd')].map((e) => e.textContent),
+    ).toEqual(['Island', 'hello', 'Date', '1 May 2026']);
   });
 
   it('opens the work in a new tab that cannot reach back', () => {

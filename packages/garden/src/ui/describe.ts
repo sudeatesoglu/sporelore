@@ -10,11 +10,15 @@ import {
 /** Something the card can point to: another event of the garden. */
 export type Relation = { readonly id: string; readonly title: string };
 
+/** One fact about the work, such as "Island: hello". */
+export type Fact = { readonly label: string; readonly value: string };
+
 export type Details = {
+  /** What kind of work it is, such as "Pull request". */
+  readonly kind: string;
   readonly title: string;
   readonly species: { readonly name: string; readonly latin: string; readonly note: string };
-  /** Short lines of facts, each one complete. */
-  readonly facts: readonly string[];
+  readonly facts: readonly Fact[];
   /** Groups of related work, for example what it solved. */
   readonly related: readonly { readonly label: string; readonly events: readonly Relation[] }[];
   /** Where the work itself can be read. Only safe addresses. */
@@ -57,14 +61,15 @@ export function describeEvent(eventId: string, islands: readonly Island[]): Deta
   const parts = all.filter(({ belongsTo }) => belongsTo === event.id);
 
   return {
+    kind: KIND_NAMES[event.kind].one,
     title: event.title,
     species: { name: species.name, latin: species.latin, note: species.note },
     facts: [
-      `${KIND_NAMES[event.kind].one} in ${island.name}`,
-      day(event.date),
-      ...(event.size === undefined ? [] : [lines(event)]),
+      { label: 'Island', value: island.name },
+      { label: 'Date', value: day(event.date) },
+      ...(event.size === undefined ? [] : [{ label: 'Changed', value: lines(event) }]),
       ...progressOf(event),
-      ...(parts.length > 0 ? [partsOf(parts)] : []),
+      ...(parts.length > 0 ? [{ label: 'Includes', value: partsOf(parts) }] : []),
     ],
     related: [
       { label: 'Solves', events: (event.solves ?? []).flatMap(relation) },
@@ -83,12 +88,13 @@ export function describeEvent(eventId: string, islands: readonly Island[]): Deta
 }
 
 const lines = ({ size = 0 }: GardenEvent): string =>
-  `${size.toLocaleString('en')} ${size === 1 ? 'line' : 'lines'} changed`;
+  `${size.toLocaleString('en')} ${size === 1 ? 'line' : 'lines'}`;
 
-function progressOf({ progress }: GardenEvent): string[] {
+function progressOf({ progress }: GardenEvent): Fact[] {
   if (!progress) return [];
-  if (progress.state === 'open') return ['Still open'];
-  return [`${progress.state === 'done' ? 'Done' : 'Given up'} on ${day(progress.on)}`];
+  if (progress.state === 'open') return [{ label: 'State', value: 'Still open' }];
+  const state = progress.state === 'done' ? 'Done' : 'Given up';
+  return [{ label: 'State', value: `${state} on ${day(progress.on)}` }];
 }
 
 function partsOf(parts: readonly GardenEvent[]): string {

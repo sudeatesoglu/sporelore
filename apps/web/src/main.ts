@@ -1,3 +1,7 @@
+// The type of the headings and names, served with the page: no request to
+// another site tells it who is visiting.
+import '@fontsource-variable/fraunces/opsz.css';
+import '@fontsource-variable/fraunces/opsz-italic.css';
 import { mountGarden } from '@sporelore/garden';
 
 const host = document.getElementById('garden');

@@ -36,6 +36,7 @@ export function createCard(page: Document, choose: (eventId: string | undefined)
       close.setAttribute('aria-label', 'Close');
       close.addEventListener('click', () => choose(undefined));
 
+      const kind = make('p', details.kind, 'sl-eyebrow');
       const title = make('h2', details.title);
       title.tabIndex = -1;
       const species = make('p', undefined, 'sl-species');
@@ -44,8 +45,10 @@ export function createCard(page: Document, choose: (eventId: string | undefined)
       // The space keeps the two names apart for a screen reader too.
       species.append(make('strong', details.species.name), ' ', latin);
 
-      const facts = make('ul', undefined, 'sl-facts');
-      facts.append(...details.facts.map((fact) => make('li', fact)));
+      const note = make('p', details.species.note, 'sl-note');
+      const facts = make('dl', undefined, 'sl-facts');
+      for (const { label, value } of details.facts)
+        facts.append(make('dt', label), make('dd', value));
 
       const related = details.related.map(({ label, events }) => {
         const group = make('section');
@@ -60,20 +63,13 @@ export function createCard(page: Document, choose: (eventId: string | undefined)
             return item;
           }),
         );
-        group.append(make('h3', label), list);
+        group.append(make('h3', label, 'sl-eyebrow'), list);
         return group;
       });
 
-      card.replaceChildren(
-        close,
-        title,
-        species,
-        make('p', details.species.note),
-        facts,
-        ...related,
-      );
+      card.replaceChildren(close, kind, title, species, note, facts, ...related);
       if (details.link) {
-        const link = make('a', `${details.link.text} ↗`);
+        const link = make('a', `${details.link.text} ↗`, 'sl-open');
         link.href = details.link.href;
         link.target = '_blank';
         // The opened page cannot reach back into this one.

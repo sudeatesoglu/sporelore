@@ -48,12 +48,13 @@ describe('describeEvent', () => {
     const details = describeEvent('pull', ISLANDS);
     expect(details?.title).toBe('fix: ring once');
     expect(details?.species.name).toBe('Penny bun');
+    expect(details?.kind).toBe('Pull request');
     expect(details?.facts).toEqual([
-      'Pull request in hello',
-      '1 May 2026',
-      '1,234 lines changed',
-      'Done on 3 May 2026',
-      '2 commits, 1 review',
+      { label: 'Island', value: 'hello' },
+      { label: 'Date', value: '1 May 2026' },
+      { label: 'Changed', value: '1,234 lines' },
+      { label: 'State', value: 'Done on 3 May 2026' },
+      { label: 'Includes', value: '2 commits, 1 review' },
     ]);
     expect(details?.related).toEqual([
       { label: 'Solves', events: [{ id: 'issue', title: 'fix: the bell rings twice' }] },
@@ -74,12 +75,21 @@ describe('describeEvent', () => {
   });
 
   it('tells open work from work that was given up', () => {
-    expect(describeEvent('open', ISLANDS)?.facts).toContain('Still open');
-    expect(describeEvent('dropped', ISLANDS)?.facts).toContain('Given up on 1 June 2026');
+    expect(describeEvent('open', ISLANDS)?.facts).toContainEqual({
+      label: 'State',
+      value: 'Still open',
+    });
+    expect(describeEvent('dropped', ISLANDS)?.facts).toContainEqual({
+      label: 'State',
+      value: 'Given up on 1 June 2026',
+    });
   });
 
   it('counts one line as one line', () => {
-    expect(describeEvent('one line', ISLANDS)?.facts).toContain('1 line changed');
+    expect(describeEvent('one line', ISLANDS)?.facts).toContainEqual({
+      label: 'Changed',
+      value: '1 line',
+    });
   });
 
   it('offers no link that is not a web address', () => {
