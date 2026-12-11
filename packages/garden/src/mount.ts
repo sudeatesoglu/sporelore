@@ -6,6 +6,7 @@ import { PAGE, PANEL } from './ui/colours.ts';
 import { createKey } from './ui/key.ts';
 import { createMoodButton } from './ui/mood-button.ts';
 import { STYLES } from './ui/styles.ts';
+import { createTimelineBar } from './ui/timeline-bar.ts';
 
 /**
  * Draws the garden into an element of the page and returns a function that
@@ -35,7 +36,9 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
   };
   const mood = watchMood(page.defaultView ?? globalThis.window, show);
   show(mood.mood);
+  let stopTime = () => {};
   const unmount = () => {
+    stopTime();
     mood.dispose();
     scene?.dispose();
     frame.remove();
@@ -70,7 +73,9 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     const tools = page.createElement('div');
     tools.className = 'sl-tools';
     tools.append(key.button, button.button);
-    frame.append(styles, tools, key.element, card.element);
+    const time = createTimelineBar(page, scene.timeline, (moment) => scene?.showUntil(moment));
+    stopTime = time.dispose;
+    frame.append(styles, tools, time.element, key.element, card.element);
   } catch (error) {
     // Some browsers have 3D switched off. The visitor still learns what is here.
     console.warn('The garden could not be drawn.', error);

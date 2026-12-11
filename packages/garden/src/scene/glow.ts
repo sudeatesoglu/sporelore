@@ -1,5 +1,5 @@
 import { AdditiveBlending, Color, InstancedMesh, PlaneGeometry, ShaderMaterial } from 'three';
-import { poseOf } from './copies.ts';
+import { poseOf, regrow } from './copies.ts';
 import type { Mushroom } from './mushrooms/grow.ts';
 
 /** What lights up the ground around it at night, and in which colour. */
@@ -9,7 +9,12 @@ const GLOWING = {
   'turkey-tail': { colour: '#ffa53a', size: 3.6, aside: 0.6 },
 } as const;
 
-export type Glow = { readonly mesh: InstancedMesh | undefined; blend(night: number): void };
+export type Glow = {
+  readonly mesh: InstancedMesh | undefined;
+  blend(night: number): void;
+  /** Sizes the light with what gives it, while the garden grows. */
+  grow(shareOf: (mushroom: Mushroom) => number): void;
+};
 
 /** Soft light on the ground below glowing bonnets and lit stumps. */
 export function createGlow(mushrooms: readonly Mushroom[]): Glow {
@@ -18,7 +23,7 @@ export function createGlow(mushrooms: readonly Mushroom[]): Glow {
       ? [{ mushroom, ...GLOWING[mushroom.look as keyof typeof GLOWING] }]
       : [],
   );
-  if (glowing.length === 0) return { mesh: undefined, blend() {} };
+  if (glowing.length === 0) return { mesh: undefined, blend() {}, grow() {} };
 
   const uniforms = { uNight: { value: 0 } };
   const mesh = new InstancedMesh(
@@ -47,15 +52,17 @@ export function createGlow(mushrooms: readonly Mushroom[]): Glow {
     }),
     glowing.length,
   );
-  for (const [i, { mushroom, colour, size, aside }] of glowing.entries()) {
+  const grounds = glowing.map(({ mushroom, colour, size, aside }) => {
     const turn = mushroom.turn ?? 0;
-    const ground = {
+    return {
       x: mushroom.x + Math.sin(turn) * aside,
       y: mushroom.y + 0.05,
       z: mushroom.z + Math.cos(turn) * aside,
       size: (mushroom.size ?? 1) * size,
       colour: new Color(colour),
     };
+  });
+  for (const [i, ground] of grounds.entries()) {
     mesh.setMatrixAt(i, poseOf(ground));
     mesh.setColorAt(i, ground.colour);
   }
@@ -65,6 +72,12 @@ export function createGlow(mushrooms: readonly Mushroom[]): Glow {
     blend(night) {
       uniforms.uNight.value = night;
       mesh.visible = night > 0;
+    },
+    grow(shareOf) {
+      regrow(mesh, grounds, (i) => {
+        const giver = glowing[i]?.mushroom;
+        return giver ? shareOf(giver) : 1;
+      });
     },
   };
 }

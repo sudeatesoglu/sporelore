@@ -98,6 +98,22 @@ export const STYLES = `
 .sl-key small { display: block; padding: .2rem 18px 0; font: italic .92rem/1.35 var(--sl-serif); }
 .sl-key p { margin-top: .9rem; font-size: .9rem; }
 
+.sl-time {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1rem 14px;
+  box-sizing: border-box; width: min(560px, calc(100% - 32px)); padding: 10px 18px 10px 10px;
+}
+.sl-time .sl-play { grid-row: span 2; min-width: 96px; padding: 0 14px; box-shadow: none;
+  background: var(--sl-text); color: var(--sl-back); }
+.sl-time input { width: 100%; min-height: 28px; margin: 0; accent-color: var(--sl-text); }
+.sl-time .sl-when {
+  display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
+  white-space: nowrap;
+  font: 500 .95rem/1.2 var(--sl-serif);
+}
+.sl-time .sl-when span + span {
+  font: 650 .72rem/1.2 var(--sl-sans); letter-spacing: .12em; text-transform: uppercase;
+}
 /* On a phone the card is a sheet at the bottom, and the picture slides up. */
 @container (max-width: 699px) {
   .sl-card {

@@ -1,4 +1,4 @@
-import { type EventKind, familiesOf, type PlacedIsland, threadsOf } from '@sporelore/core';
+import { type EventKind, type PlacedIsland, threadsOf } from '@sporelore/core';
 import {
   NeutralToneMapping,
   PCFShadowMap,
@@ -12,16 +12,18 @@ import { createView } from './camera.ts';
 import { createFireflies } from './fireflies.ts';
 import { createFloor } from './floor/floor.ts';
 import { heightOf } from './floor/planting.ts';
-import { ASIDE, Change, shareOf } from './focus.ts';
+import { Change } from './focus.ts';
+import { GardenState } from './garden-state.ts';
 import { createGlow } from './glow.ts';
 import { addLight } from './light.ts';
-import { growIsland, type Mushroom } from './mushrooms/grow.ts';
+import { growIsland } from './mushrooms/grow.ts';
 import { createMushrooms } from './mushrooms/mushrooms.ts';
 import { watchPointer } from './pointer.ts';
 import { release } from './release.ts';
 import { skinUniforms } from './skin.ts';
 import { createSky } from './sky.ts';
 import { createThreads } from './threads.ts';
+import type { Timeline } from './timeline.ts';
 
 export type SceneOptions = {
   /** When the garden was collected: the day the ground is drawn for. */
@@ -44,6 +46,10 @@ export type GardenScene = {
   slide(right: number, down: number): void;
   /** Turns day into night or back, slowly unless motion is reduced. */
   setNight(night: boolean): void;
+  /** When the work of this garden was done. */
+  readonly timeline: Timeline;
+  /** Shows the garden as it was at a moment. Nothing given: as it is now. */
+  showUntil(moment: number | undefined): void;
   /** Takes the garden off the page and gives its memory back. */
   dispose(): void;
 };
@@ -91,9 +97,10 @@ export function createScene(
   const sky = createSky();
   const glow = createGlow(mushrooms);
   const fireflies = createFireflies(discs);
+  const floor = createFloor(islands, collectedAt, uniforms);
   scene.add(
     sky.mesh,
-    createFloor(islands, collectedAt, uniforms),
+    floor.group,
     bed.group,
     fireflies.points,
     ...[threads.mesh, glow.mesh].flatMap((mesh) => mesh ?? []),
@@ -117,20 +124,12 @@ export function createScene(
   blend(nightNow);
 
   // Choosing a mushroom shows its family: the threads between them light up,
-  // and other work on the same islands steps back.
-  const families = familiesOf(work);
-  const islandOf = new Map(
-    work.flatMap(({ id, events }) => events.map((event) => [event.id, id] as const)),
-  );
-  const kindOf = new Map(
-    work.flatMap(({ events }) => events.map(({ id, kind }) => [id, kind] as const)),
-  );
+  // and other work on the same islands steps back. The garden can also be
+  // shown as it was at any moment of its story.
+  const state = new GardenState(work, calm);
   const change = new Change(calm);
-  let chosen: string | undefined;
-  let kind: EventKind | undefined;
-  let family: ReadonlySet<string> | undefined;
-  let familyIslands: ReadonlySet<string> = new Set();
   let resizing = false;
+  let growing = false;
   const shown = new Map<string, number>();
   let before = new Map<string, number>();
   const resize = () => {
@@ -140,21 +139,12 @@ export function createScene(
     redraw();
   };
   const choose = (id: string | undefined) => {
-    const next = id === undefined ? undefined : families.get(id);
-    const now = next ? id : undefined;
-    if (now === chosen) return;
-    chosen = now;
-    onChoose(chosen);
-    if (next === family) return;
-    family = next;
-    familyIslands = new Set([...(family ?? [])].flatMap((one) => islandOf.get(one) ?? []));
-    threads.light(family);
+    const changed = state.choose(id);
+    if (changed.chosen) onChoose(state.chosen);
+    if (!changed.family) return;
+    threads.light(state.family);
     resize();
   };
-  // Work of another kind than the highlighted one steps back everywhere.
-  const goalOf = (mushroom: Mushroom) =>
-    shareOf(mushroom, family, familyIslands, (id) => islandOf.get(id)) *
-    (kind && kindOf.get(mushroom.eventId) !== kind ? ASIDE : 1);
 
   const ray = new Raycaster();
   const point = new Vector2();
@@ -162,7 +152,9 @@ export function createScene(
     find(x, y) {
       point.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
       ray.setFromCamera(point, view.camera);
-      return bed.pick(ray)?.eventId;
+      const found = bed.pick(ray)?.eventId;
+      // Work that has not been done yet at the moment shown cannot be chosen.
+      return state.canChoose(found) ? found : undefined;
     },
     choose,
   });
@@ -182,15 +174,22 @@ export function createScene(
     next = 0;
     const now = browser.performance.now();
     if (view.update()) redraw();
-    if (resizing) {
+    if (resizing || growing) {
       const done = change.progress(now);
       bed.resize((mushroom) => {
-        const goal = goalOf(mushroom);
+        const goal = state.goalOf(mushroom);
         const from = before.get(mushroom.eventId) ?? 1;
         const share = from + (goal - from) * done;
         shown.set(mushroom.eventId, share);
-        return share;
+        return share * state.growthOf(mushroom.eventId);
       });
+      if (growing) {
+        floor.grow((at) => state.islandGrowth(at));
+        fireflies.grow((at) => state.islandGrowth(at));
+        glow.grow((mushroom) => state.growthOf(mushroom.eventId));
+        threads.until(state.until);
+        growing = false;
+      }
       renderer.shadowMap.needsUpdate = true;
       resizing = done < 1;
       if (resizing) redraw();
@@ -203,7 +202,7 @@ export function createScene(
     // only things that keep moving. A third as many pictures are enough for
     // them, and they stop when motion is reduced.
     fireflies.fly(now / 1000, renderer.getPixelRatio() / view.pixel());
-    if ((family || nightNow > 0) && !calm) {
+    if ((state.family || nightNow > 0) && !calm) {
       threads.flow(now / 1000);
       flowing ||= browser.setTimeout(() => {
         flowing = 0;
@@ -245,11 +244,16 @@ export function createScene(
   const places = new Map(mushrooms.map((mushroom) => [mushroom.eventId, mushroom]));
   const spot = new Vector3();
   return {
+    timeline: state.timeline,
+    showUntil(moment) {
+      if (!state.showUntil(moment)) return;
+      growing = true;
+      if (state.chosen !== undefined && !state.canChoose(state.chosen)) choose(undefined);
+      redraw();
+    },
     choose,
     highlight(next) {
-      if (next === kind) return;
-      kind = next;
-      resize();
+      if (state.highlight(next)) resize();
     },
     whereIs(eventId) {
       const mushroom = places.get(eventId);

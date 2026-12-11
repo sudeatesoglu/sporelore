@@ -34,6 +34,19 @@ export function poseOf(copy: Copy, share = 1, into = new Matrix4()): Matrix4 {
 const pose = new Object3D();
 
 /**
+ * Sizes every copy again: `shareOf` gets the number of a copy in the list.
+ */
+export function regrow(
+  mesh: InstancedMesh,
+  list: readonly Copy[],
+  shareOf: (index: number) => number,
+): void {
+  const matrix = new Matrix4();
+  for (const [i, copy] of list.entries()) mesh.setMatrixAt(i, poseOf(copy, shareOf(i), matrix));
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+/**
  * Draws many copies of one shape. The graphics card gets a single order for all
  * of them, so a thousand copies are hardly more work than one.
  */
