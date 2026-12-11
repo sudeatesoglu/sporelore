@@ -1,5 +1,5 @@
 import { SPECIES } from '@sporelore/core';
-import { LOOKS, type LookId } from './scene/mushrooms/looks.ts';
+import type { LookId } from './scene/mushrooms/looks.ts';
 import { drawPortraits } from './scene/portraits.ts';
 
 const WIDTH = 720;
@@ -20,13 +20,12 @@ export function fillSpeciesSheet(list: HTMLElement): void {
     })),
     { id: 'button', name: 'Button', text: 'Any issue or pull request that is still open.' },
   ];
-  const drawn = entries.filter(({ id }) => LOOKS[id]);
   const pictures = drawPortraits(
-    drawn.map(({ id }) => id),
+    entries.map(({ id }) => id),
     page,
     { width: WIDTH, height: HEIGHT },
   );
-  for (const { id, name, latin, text } of drawn) {
+  for (const { id, name, latin, text } of entries) {
     const item = page.createElement('li');
     const title = page.createElement('h2');
     title.textContent = name;

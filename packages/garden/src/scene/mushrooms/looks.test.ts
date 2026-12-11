@@ -1,10 +1,11 @@
 import { Box3, Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Surface } from '../skin.ts';
+import type { Look } from './look.ts';
 import { LOOKS, type LookId } from './looks.ts';
 import { createMushrooms } from './mushrooms.ts';
 
-const looks = Object.entries(LOOKS) as [LookId, (typeof LOOKS)['button'] & object][];
+const looks = Object.entries(LOOKS) as [LookId, Look][];
 
 describe.each(looks)('%s', (id, look) => {
   const parts = look.build();
