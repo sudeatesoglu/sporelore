@@ -171,7 +171,14 @@ export function createScene(
   // touches costs no battery.
   let next = 0;
   let flowing = 0;
+  let gone = false;
   const draw = () => {
+    if (gone) return;
+    // A picture drawn at once makes one that was asked for unnecessary. Its
+    // number must not be forgotten either: a forgotten picture could not be
+    // called off when the garden is taken away, and would draw a garden that
+    // is gone and keep its memory.
+    browser.cancelAnimationFrame(next);
     next = 0;
     const now = browser.performance.now();
     if (view.update()) redraw();
@@ -207,6 +214,7 @@ export function createScene(
     renderer.render(scene, view.camera);
   };
   const redraw = () => {
+    if (gone) return;
     next ||= browser.requestAnimationFrame(draw);
   };
   const view = createView(canvas, discs, calm, redraw);
@@ -262,6 +270,7 @@ export function createScene(
       redraw();
     },
     dispose() {
+      gone = true;
       resizes.disconnect();
       stopWatching();
       canvas.removeEventListener('webglcontextrestored', restore);
