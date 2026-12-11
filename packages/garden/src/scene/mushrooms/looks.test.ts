@@ -1,4 +1,4 @@
-import { Box3, Color } from 'three';
+import { Box3, Color, type InstancedMesh, Matrix4, Quaternion, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Surface } from '../skin.ts';
 import type { Look } from './look.ts';
@@ -63,7 +63,34 @@ describe('the looks together', () => {
           colour: new Color('red'),
         })),
         { uPixel: { value: 0.02 } },
-      ).children.length;
+      ).group.children.length;
     expect(grow(100)).toBe(grow(1));
+  });
+});
+
+describe('a bed of mushrooms', () => {
+  const two = [
+    { eventId: 'left', look: 'fly-agaric' as const, x: 0, y: 0, z: 0, colour: new Color() },
+    { eventId: 'right', look: 'penny-bun' as const, x: 3, y: 0, z: 0, colour: new Color() },
+  ];
+  const fromAbove = (x: number) => new Raycaster(new Vector3(x, 10, 0), new Vector3(0, -1, 0));
+
+  it('finds the mushroom under a ray, and nothing on empty ground', () => {
+    const bed = createMushrooms(two, { uPixel: { value: 0.02 } });
+    expect(bed.pick(fromAbove(0))?.eventId).toBe('left');
+    expect(bed.pick(fromAbove(3))?.eventId).toBe('right');
+    expect(bed.pick(fromAbove(1.5))).toBeUndefined();
+  });
+
+  it('shrinks mushrooms towards their foot', () => {
+    const bed = createMushrooms(two, { uPixel: { value: 0.02 } });
+    bed.resize(({ eventId }) => (eventId === 'left' ? 0.4 : 1));
+    const scale = new Vector3();
+    const [cap] = bed.group.children as InstancedMesh[];
+    cap?.getMatrixAt(0, new Matrix4()).decompose(new Vector3(), new Quaternion(), scale);
+    expect(scale.y).toBeCloseTo(0.4);
+    // The column for picking shrinks with it.
+    const ray = new Raycaster(new Vector3(-5, 0.6, 0), new Vector3(1, 0, 0));
+    expect(bed.pick(ray)?.eventId).toBe('right');
   });
 });

@@ -26,7 +26,7 @@ export function drawPortraits(
     const scene = new Scene();
     const uniforms = { uPixel: { value: 0 } };
     const removeLight = addDaylight(scene, renderer, 4, true);
-    const mushrooms = createMushrooms(threeOf(look), uniforms);
+    const mushrooms = createMushrooms(threeOf(look), uniforms).group;
     scene.add(mushrooms);
 
     const { camera, pixel } = closeUp(new Box3().setFromObject(mushrooms), width, height);

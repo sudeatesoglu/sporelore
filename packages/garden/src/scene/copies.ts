@@ -1,4 +1,11 @@
-import { type BufferGeometry, type Color, InstancedMesh, type Material, Object3D } from 'three';
+import {
+  type BufferGeometry,
+  type Color,
+  InstancedMesh,
+  type Material,
+  Matrix4,
+  Object3D,
+} from 'three';
 
 /** Where one copy of a shape stands, and how it differs from the others. */
 export type Copy = {
@@ -14,6 +21,18 @@ export type Copy = {
   readonly colour: Color;
 };
 
+/** Works out where a copy stands. `share` shrinks it towards its foot. */
+export function poseOf(copy: Copy, share = 1, into = new Matrix4()): Matrix4 {
+  const { x, y, z, turn = 0, tilt = 0, size = 1, wide = 1, tall = 1 } = copy;
+  const scale = Math.max(1e-4, size * share);
+  pose.position.set(x, y, z);
+  pose.rotation.set(tilt, turn, tilt * 0.7);
+  pose.scale.set(scale * wide, scale * tall, scale * wide);
+  pose.updateMatrix();
+  return into.copy(pose.matrix);
+}
+const pose = new Object3D();
+
 /**
  * Draws many copies of one shape. The graphics card gets a single order for all
  * of them, so a thousand copies are hardly more work than one.
@@ -24,15 +43,10 @@ export function copies(
   list: readonly Copy[],
 ): InstancedMesh {
   const mesh = new InstancedMesh(shape, material, list.length);
-  const pose = new Object3D();
+  const matrix = new Matrix4();
   for (const [i, copy] of list.entries()) {
-    const { x, y, z, turn = 0, tilt = 0, size = 1, wide = 1, tall = 1, colour } = copy;
-    pose.position.set(x, y, z);
-    pose.rotation.set(tilt, turn, tilt * 0.7);
-    pose.scale.set(size * wide, size * tall, size * wide);
-    pose.updateMatrix();
-    mesh.setMatrixAt(i, pose.matrix);
-    mesh.setColorAt(i, colour);
+    mesh.setMatrixAt(i, poseOf(copy, 1, matrix));
+    mesh.setColorAt(i, copy.colour);
   }
   mesh.castShadow = true;
   mesh.receiveShadow = true;
