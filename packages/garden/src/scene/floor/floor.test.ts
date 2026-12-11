@@ -1,6 +1,7 @@
 import { placeGarden } from '@sporelore/core';
 import { InstancedMesh } from 'three';
 import { describe, expect, it } from 'vitest';
+import { skinUniforms } from '../skin.ts';
 import { createFloor } from './floor.ts';
 import { fernShape, grassShape, leafShape, mossShape, soilShape, stoneShape } from './shapes.ts';
 
@@ -21,16 +22,14 @@ const islands = (count: number) =>
 describe('createFloor', () => {
   it('needs as many draw calls for five islands as for one', () => {
     const floor = (count: number) =>
-      createFloor(islands(count), '2026-06-01T00:00:00Z', { uPixel: { value: 0.02 } });
+      createFloor(islands(count), '2026-06-01T00:00:00Z', skinUniforms());
     expect(floor(5).children).toHaveLength(floor(1).children.length);
     expect(floor(5).children.length).toBeLessThanOrEqual(6);
   });
 
   it('draws a tile for every cell', () => {
     const placed = islands(3);
-    const [moss] = createFloor(placed, '2026-06-01T00:00:00Z', {
-      uPixel: { value: 0.02 },
-    }).children;
+    const [moss] = createFloor(placed, '2026-06-01T00:00:00Z', skinUniforms()).children;
     expect((moss as InstancedMesh).count).toBe(
       placed.reduce((sum, { land }) => sum + land.length, 0),
     );

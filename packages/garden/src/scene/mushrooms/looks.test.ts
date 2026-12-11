@@ -1,6 +1,7 @@
 import { Box3, Color, type InstancedMesh, Matrix4, Quaternion, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Surface } from '../skin.ts';
+import { skinUniforms } from '../skin.ts';
 import type { Look } from './look.ts';
 import { LOOKS, type LookId } from './looks.ts';
 import { createMushrooms } from './mushrooms.ts';
@@ -62,7 +63,7 @@ describe('the looks together', () => {
           z: 0,
           colour: new Color('red'),
         })),
-        { uPixel: { value: 0.02 } },
+        skinUniforms(),
       ).group.children.length;
     expect(grow(100)).toBe(grow(1));
   });
@@ -76,14 +77,14 @@ describe('a bed of mushrooms', () => {
   const fromAbove = (x: number) => new Raycaster(new Vector3(x, 10, 0), new Vector3(0, -1, 0));
 
   it('finds the mushroom under a ray, and nothing on empty ground', () => {
-    const bed = createMushrooms(two, { uPixel: { value: 0.02 } });
+    const bed = createMushrooms(two, skinUniforms());
     expect(bed.pick(fromAbove(0))?.eventId).toBe('left');
     expect(bed.pick(fromAbove(3))?.eventId).toBe('right');
     expect(bed.pick(fromAbove(1.5))).toBeUndefined();
   });
 
   it('shrinks mushrooms towards their foot', () => {
-    const bed = createMushrooms(two, { uPixel: { value: 0.02 } });
+    const bed = createMushrooms(two, skinUniforms());
     bed.resize(({ eventId }) => (eventId === 'left' ? 0.4 : 1));
     const scale = new Vector3();
     const [cap] = bed.group.children as InstancedMesh[];

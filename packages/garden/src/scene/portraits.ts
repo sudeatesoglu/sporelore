@@ -1,10 +1,11 @@
 import { randomFrom } from '@sporelore/core';
 import { Box3, NeutralToneMapping, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import { addDaylight } from './light.ts';
+import { addLight } from './light.ts';
 import { type Mushroom, naturalColour } from './mushrooms/grow.ts';
 import { LOOKS, type LookId } from './mushrooms/looks.ts';
 import { createMushrooms } from './mushrooms/mushrooms.ts';
 import { release } from './release.ts';
+import { skinUniforms } from './skin.ts';
 
 const TOWARDS = new Vector3(0.3, 0.42, 1).normalize();
 
@@ -24,8 +25,8 @@ export function drawPortraits(
   const pictures = new Map<LookId, HTMLCanvasElement>();
   for (const look of looks) {
     const scene = new Scene();
-    const uniforms = { uPixel: { value: 0 } };
-    const removeLight = addDaylight(scene, renderer, 4, true);
+    const uniforms = skinUniforms();
+    const light = addLight(scene, renderer, 4, true);
     const mushrooms = createMushrooms(threeOf(look), uniforms).group;
     scene.add(mushrooms);
 
@@ -37,7 +38,7 @@ export function drawPortraits(
     picture.getContext('2d')?.drawImage(renderer.domElement, 0, 0);
     pictures.set(look, picture);
 
-    removeLight();
+    light.remove();
     release(scene);
   }
   renderer.dispose();

@@ -4,7 +4,14 @@ import { Color, DoubleSide, FrontSide, MeshStandardMaterial } from 'three';
 export type SkinUniforms = {
   /** Size of a pixel in the garden. Fine bumps fade out when they get smaller than that. */
   readonly uPixel: { value: number };
+  /** 0 by day, 1 at night. Paint can use it, for example to glow in the dark. */
+  readonly uNight: { value: number };
 };
+
+export const skinUniforms = (): SkinUniforms => ({
+  uPixel: { value: 0.02 },
+  uNight: { value: 0 },
+});
 
 /** What a surface looks like. Plain data, so a species can describe its own. */
 export type Surface = {
@@ -14,7 +21,7 @@ export type Surface = {
    * A few lines of shader code. They can read `p` (the place on the shape, from
    * markParts), `r` and `a` (the same seen from above: distance from the middle
    * and angle), `w` (the place in the garden) and `s` (a random number for each
-   * copy). They change `c` (the colour), `H` (the height of bumps), `R` (added
+   * copy), and `uNight`. They change `c` (the colour), `H` (the height of bumps), `R` (added
    * to the roughness) and `E` (light of its own).
    */
   readonly paint: string;
@@ -128,7 +135,7 @@ export function skin(surface: Surface, uniforms: SkinUniforms): MeshStandardMate
         `#include <common>
         varying vec3 vPart, vWorld;
         varying float vCopy;
-        uniform float uPixel;
+        uniform float uPixel, uNight;
         float H, R;
         vec3 E;
         ${NOISE}`,

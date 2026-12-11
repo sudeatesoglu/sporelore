@@ -1,20 +1,23 @@
 import { familiesOf, type PlacedIsland, threadsOf } from '@sporelore/core';
 import { NeutralToneMapping, PCFShadowMap, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
 import { createView } from './camera.ts';
+import { createFireflies } from './fireflies.ts';
 import { createFloor } from './floor/floor.ts';
 import { heightOf } from './floor/planting.ts';
 import { Change, shareOf } from './focus.ts';
-import { addDaylight } from './light.ts';
+import { createGlow } from './glow.ts';
+import { addLight } from './light.ts';
 import { growIsland } from './mushrooms/grow.ts';
 import { createMushrooms } from './mushrooms/mushrooms.ts';
 import { watchPointer } from './pointer.ts';
 import { release } from './release.ts';
-import type { SkinUniforms } from './skin.ts';
+import { skinUniforms } from './skin.ts';
+import { createSky } from './sky.ts';
 import { createThreads } from './threads.ts';
 
-const SKY = 'radial-gradient(ellipse at 50% 42%, #e9efdf, #b4cbbf 78%)';
-
 export type GardenScene = {
+  /** Turns day into night or back, slowly unless motion is reduced. */
+  setNight(night: boolean): void;
   /** Takes the garden off the page and gives its memory back. */
   dispose(): void;
 };
@@ -29,6 +32,7 @@ export function createScene(
   islands: readonly PlacedIsland[],
   collectedAt: string,
   label: string,
+  night: boolean,
 ): GardenScene {
   const page = host.ownerDocument;
   const browser = page.defaultView ?? globalThis.window;
@@ -37,7 +41,7 @@ export function createScene(
   const canvas = page.createElement('canvas');
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', label);
-  Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', background: SKY });
+  Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%' });
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
@@ -47,7 +51,7 @@ export function createScene(
   renderer.shadowMap.needsUpdate = true;
 
   const scene = new Scene();
-  const uniforms: SkinUniforms = { uPixel: { value: 0.02 } };
+  const uniforms = skinUniforms();
   const mushrooms = islands.flatMap(growIsland);
   const bed = createMushrooms(mushrooms, uniforms);
   const work = islands.map(({ island }) => island);
@@ -55,14 +59,39 @@ export function createScene(
     threadsOf(work),
     new Map(mushrooms.map((mushroom) => [mushroom.eventId, mushroom])),
   );
-  scene.add(createFloor(islands, collectedAt, uniforms), bed.group);
-  if (threads.mesh) scene.add(threads.mesh);
+  const discs = islands.map(({ island, x, z, radius }) => ({
+    x,
+    y: heightOf(island.id),
+    z,
+    radius,
+  }));
+  const sky = createSky();
+  const glow = createGlow(mushrooms);
+  const fireflies = createFireflies(discs);
+  scene.add(
+    sky.mesh,
+    createFloor(islands, collectedAt, uniforms),
+    bed.group,
+    fireflies.points,
+    ...[threads.mesh, glow.mesh].flatMap((mesh) => mesh ?? []),
+  );
   const reach = islands.reduce(
     (most, { x, z, radius }) => Math.max(most, Math.hypot(x, z) + radius + 2),
     1,
   );
   const small = host.clientWidth < 700;
-  let removeLight = addDaylight(scene, renderer, reach, small);
+  let light = addLight(scene, renderer, reach, small);
+
+  // Day and night blend into each other.
+  const dusk = new Change(calm, 0.8);
+  let [nightFrom, nightTo] = [night ? 1 : 0, night ? 1 : 0];
+  let nightNow = nightTo;
+  const blend = (share: number) => {
+    nightNow = share;
+    for (const part of [light, sky, glow, fireflies, threads]) part.blend(share);
+    uniforms.uNight.value = share;
+  };
+  blend(nightNow);
 
   // Choosing a mushroom shows its family: the threads between them light up,
   // and other work on the same islands steps back.
@@ -120,10 +149,15 @@ export function createScene(
       resizing = done < 1;
       if (resizing) redraw();
     }
-    // Light runs along the threads of a chosen family, and only then: a garden
-    // that keeps moving would keep using the battery.
-    // Half as many pictures are enough for that.
-    if (family && !calm) {
+    if (nightNow !== nightTo) {
+      blend(nightFrom + (nightTo - nightFrom) * dusk.progress(now));
+      redraw();
+    }
+    // Light along the threads of a chosen family, and fireflies at night: the
+    // only things that keep moving. A third as many pictures are enough for
+    // them, and they stop when motion is reduced.
+    fireflies.fly(now / 1000, renderer.getPixelRatio() / view.pixel());
+    if ((family || nightNow > 0) && !calm) {
       threads.flow(now / 1000);
       flowing ||= browser.setTimeout(() => {
         flowing = 0;
@@ -136,12 +170,7 @@ export function createScene(
   const redraw = () => {
     next ||= browser.requestAnimationFrame(draw);
   };
-  const view = createView(
-    canvas,
-    islands.map(({ island, x, z, radius }) => ({ x, y: heightOf(island.id), z, radius })),
-    calm,
-    redraw,
-  );
+  const view = createView(canvas, discs, calm, redraw);
 
   const fit = () => {
     const { clientWidth, clientHeight } = host;
@@ -155,8 +184,9 @@ export function createScene(
   // A phone can take the graphics card away from a page in the background.
   // Three.js sends the shapes again, but what was drawn in advance is gone.
   const restore = () => {
-    removeLight();
-    removeLight = addDaylight(scene, renderer, reach, small);
+    light.remove();
+    light = addLight(scene, renderer, reach, small);
+    light.blend(nightNow);
     renderer.shadowMap.needsUpdate = true;
     redraw();
   };
@@ -166,6 +196,11 @@ export function createScene(
   resizes.observe(host);
 
   return {
+    setNight(on) {
+      [nightFrom, nightTo] = [nightNow, on ? 1 : 0];
+      dusk.begin(browser.performance.now());
+      redraw();
+    },
     dispose() {
       resizes.disconnect();
       stopWatching();
@@ -173,7 +208,7 @@ export function createScene(
       browser.cancelAnimationFrame(next);
       browser.clearTimeout(flowing);
       view.dispose();
-      removeLight();
+      light.remove();
       release(scene);
       renderer.dispose();
       // Browsers allow only a few 3D canvases at a time and would keep this one

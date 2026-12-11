@@ -1,7 +1,7 @@
 import type { Look } from '../look.ts';
 import { bunch, type CapSize, cap, stem } from '../shapes.ts';
 
-/** Pale green and almost clear. It has a little light of its own. */
+/** Pale green and almost clear. It has a little light of its own, and at night a lot. */
 export const glowingBonnet: Look = {
   colours: ['#b5efc6', '#c9f5d4'],
   build() {
@@ -14,7 +14,7 @@ export const glowingBonnet: Look = {
           name: 'glowing cap',
           paint: `
             c *= .8 + .25 * sin(a * 20.) * smoothstep(.15, .6, r);
-            E = c * .06;`,
+            E = c * (.06 + uNight * 1.1);`,
           roughness: 0.4,
           sides: 'both',
         },
@@ -27,7 +27,7 @@ export const glowingBonnet: Look = {
         ),
         surface: {
           name: 'glowing stem',
-          paint: 'E = c * .03;',
+          paint: 'E = c * (.03 + uNight * .5 * (.35 + p.y));',
           roughness: 0.5,
           sides: 'both',
         },

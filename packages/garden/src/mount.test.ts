@@ -57,6 +57,13 @@ describe('mountGarden', () => {
     expect(host.querySelector('[role=alert]')).toBeNull();
   });
 
+  it('uses the mood the visitor chose last time', () => {
+    localStorage.setItem('sporelore mood', 'night');
+    mountGarden(host, garden('Octo', ['one']));
+    expect(host.querySelector<HTMLElement>('[data-mood]')?.dataset['mood']).toBe('night');
+    localStorage.clear();
+  });
+
   it('explains a newer file instead of staying blank', () => {
     mountGarden(host, '{"version": 2}');
     expect(host.querySelector('[role=alert]')?.textContent).toContain('Update sporelore');
