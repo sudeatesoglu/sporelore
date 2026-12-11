@@ -1,13 +1,21 @@
-import { familiesOf, type PlacedIsland, threadsOf } from '@sporelore/core';
-import { NeutralToneMapping, PCFShadowMap, Raycaster, Scene, Vector2, WebGLRenderer } from 'three';
+import { type EventKind, familiesOf, type PlacedIsland, threadsOf } from '@sporelore/core';
+import {
+  NeutralToneMapping,
+  PCFShadowMap,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import { createView } from './camera.ts';
 import { createFireflies } from './fireflies.ts';
 import { createFloor } from './floor/floor.ts';
 import { heightOf } from './floor/planting.ts';
-import { Change, shareOf } from './focus.ts';
+import { ASIDE, Change, shareOf } from './focus.ts';
 import { createGlow } from './glow.ts';
 import { addLight } from './light.ts';
-import { growIsland } from './mushrooms/grow.ts';
+import { growIsland, type Mushroom } from './mushrooms/grow.ts';
 import { createMushrooms } from './mushrooms/mushrooms.ts';
 import { watchPointer } from './pointer.ts';
 import { release } from './release.ts';
@@ -15,7 +23,25 @@ import { skinUniforms } from './skin.ts';
 import { createSky } from './sky.ts';
 import { createThreads } from './threads.ts';
 
+export type SceneOptions = {
+  /** When the garden was collected: the day the ground is drawn for. */
+  readonly collectedAt: string;
+  /** What a screen reader says about the picture. */
+  readonly label: string;
+  readonly night: boolean;
+  /** Told about every choice, also one made by tapping the garden. */
+  readonly onChoose: (eventId: string | undefined) => void;
+};
+
 export type GardenScene = {
+  /** Chooses a piece of work and shows its family, or lets go of it. */
+  choose(eventId: string | undefined): void;
+  /** Lets one kind of work stand out, or none. */
+  highlight(kind: EventKind | undefined): void;
+  /** Where a mushroom stands in the picture, in pixels from the top left. */
+  whereIs(eventId: string): { x: number; y: number } | undefined;
+  /** Slides the picture by this many pixels. */
+  slide(right: number, down: number): void;
   /** Turns day into night or back, slowly unless motion is reduced. */
   setNight(night: boolean): void;
   /** Takes the garden off the page and gives its memory back. */
@@ -24,15 +50,12 @@ export type GardenScene = {
 
 /**
  * Draws the islands into an element and fills it. The element needs a size of
- * its own. `label` is what a screen reader says about the picture. Throws when
- * the browser cannot draw in 3D.
+ * its own. Throws when the browser cannot draw in 3D.
  */
 export function createScene(
   host: HTMLElement,
   islands: readonly PlacedIsland[],
-  collectedAt: string,
-  label: string,
-  night: boolean,
+  { collectedAt, label, night, onChoose }: SceneOptions,
 ): GardenScene {
   const page = host.ownerDocument;
   const browser = page.defaultView ?? globalThis.window;
@@ -99,23 +122,39 @@ export function createScene(
   const islandOf = new Map(
     work.flatMap(({ id, events }) => events.map((event) => [event.id, id] as const)),
   );
+  const kindOf = new Map(
+    work.flatMap(({ events }) => events.map(({ id, kind }) => [id, kind] as const)),
+  );
   const change = new Change(calm);
+  let chosen: string | undefined;
+  let kind: EventKind | undefined;
   let family: ReadonlySet<string> | undefined;
   let familyIslands: ReadonlySet<string> = new Set();
   let resizing = false;
   const shown = new Map<string, number>();
   let before = new Map<string, number>();
-  const choose = (id: string | undefined) => {
-    const next = id === undefined ? undefined : families.get(id);
-    if (next === family) return;
-    family = next;
-    familyIslands = new Set([...(family ?? [])].flatMap((one) => islandOf.get(one) ?? []));
-    threads.light(family);
+  const resize = () => {
     before = new Map(shown);
     change.begin(browser.performance.now());
     resizing = true;
     redraw();
   };
+  const choose = (id: string | undefined) => {
+    const next = id === undefined ? undefined : families.get(id);
+    const now = next ? id : undefined;
+    if (now === chosen) return;
+    chosen = now;
+    onChoose(chosen);
+    if (next === family) return;
+    family = next;
+    familyIslands = new Set([...(family ?? [])].flatMap((one) => islandOf.get(one) ?? []));
+    threads.light(family);
+    resize();
+  };
+  // Work of another kind than the highlighted one steps back everywhere.
+  const goalOf = (mushroom: Mushroom) =>
+    shareOf(mushroom, family, familyIslands, (id) => islandOf.get(id)) *
+    (kind && kindOf.get(mushroom.eventId) !== kind ? ASIDE : 1);
 
   const ray = new Raycaster();
   const point = new Vector2();
@@ -139,7 +178,7 @@ export function createScene(
     if (resizing) {
       const done = change.progress(now);
       bed.resize((mushroom) => {
-        const goal = shareOf(mushroom, family, familyIslands, (id) => islandOf.get(id));
+        const goal = goalOf(mushroom);
         const from = before.get(mushroom.eventId) ?? 1;
         const share = from + (goal - from) * done;
         shown.set(mushroom.eventId, share);
@@ -195,7 +234,28 @@ export function createScene(
   host.append(canvas);
   resizes.observe(host);
 
+  const places = new Map(mushrooms.map((mushroom) => [mushroom.eventId, mushroom]));
+  const spot = new Vector3();
   return {
+    choose,
+    highlight(next) {
+      if (next === kind) return;
+      kind = next;
+      resize();
+    },
+    whereIs(eventId) {
+      const mushroom = places.get(eventId);
+      if (!mushroom) return undefined;
+      // Halfway up a mushroom of ordinary size.
+      spot
+        .set(mushroom.x, mushroom.y + 0.35 * (mushroom.size ?? 1), mushroom.z)
+        .project(view.camera);
+      return {
+        x: ((spot.x + 1) / 2) * canvas.clientWidth,
+        y: ((1 - spot.y) / 2) * canvas.clientHeight,
+      };
+    },
+    slide: (right, down) => view.slide(right, down),
     setNight(on) {
       [nightFrom, nightTo] = [nightNow, on ? 1 : 0];
       dusk.begin(browser.performance.now());
