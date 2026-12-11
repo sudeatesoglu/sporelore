@@ -1,4 +1,4 @@
-import type { Mood } from './mood.ts';
+import type { Mood } from '../mood.ts';
 
 /**
  * Colours of the controls and messages on top of the garden. Each text colour

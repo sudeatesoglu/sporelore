@@ -1,0 +1,108 @@
+/**
+ * The look of everything on top of the garden. It lives in one style sheet so
+ * that the card can change its place by the size of the garden (a container
+ * query), which inline styles cannot do. Every name starts with "sl-" so the
+ * page around the garden keeps its own.
+ *
+ * Headings and names are set like a field guide, in Fraunces when the page
+ * offers it. Labels and controls stay in the plain type of the device, which
+ * reads best when small.
+ */
+export const STYLES = `
+.sl-frame {
+  container-type: inline-size;
+  --sl-serif: 'Fraunces Variable', 'Iowan Old Style', Palatino, Georgia, serif;
+  --sl-sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+.sl-panel, .sl-button {
+  background: var(--sl-back);
+  color: var(--sl-text);
+  font: 1rem/1.45 var(--sl-sans);
+}
+.sl-panel {
+  border-radius: 18px;
+  box-shadow: 0 1px 0 #ffffff14 inset, 0 10px 30px #0000003d;
+}
+.sl-panel h2 {
+  margin: 0;
+  font: 600 1.4rem/1.2 var(--sl-serif);
+  letter-spacing: -.01em;
+  overflow-wrap: anywhere;
+}
+.sl-panel ul { margin: .4rem 0 0; padding: 0; list-style: none; }
+.sl-panel p { margin: 0; }
+.sl-eyebrow {
+  margin: 0 0 .35rem;
+  font: 650 .72rem/1.2 var(--sl-sans);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.sl-button {
+  min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px;
+  font-weight: 600; cursor: pointer;
+  box-shadow: 0 4px 14px #0000002e;
+}
+.sl-button[aria-pressed=true], .sl-button[aria-expanded=true] {
+  background: var(--sl-text); color: var(--sl-back);
+}
+.sl-frame :focus-visible { outline: 3px solid var(--sl-text); outline-offset: 2px; }
+.sl-tools { position: absolute; top: 16px; right: 16px; display: flex; gap: 8px; }
+.sl-card, .sl-key {
+  position: absolute; top: 76px; max-height: calc(100% - 92px); overflow: auto;
+  box-sizing: border-box; padding: 20px 24px 24px;
+}
+.sl-card { right: 16px; width: min(380px, calc(100% - 32px)); }
+.sl-key { left: 16px; width: min(330px, calc(100% - 32px)); }
+
+.sl-card .sl-close {
+  float: right; margin: -10px -14px 0 8px; min-width: 44px; padding: 0;
+  font-size: 1.5rem; font-weight: 400; background: transparent; color: inherit;
+  box-shadow: none;
+}
+.sl-card .sl-species {
+  margin-top: 1rem; padding-top: .9rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  font: 600 1.08rem/1.3 var(--sl-serif);
+}
+.sl-card .sl-species i { display: block; font-weight: 400; }
+.sl-card .sl-note { margin-top: .3rem; font: italic 400 .98rem/1.45 var(--sl-serif); }
+.sl-card .sl-facts {
+  display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem;
+  margin: 1rem 0 0; padding-top: .9rem;
+  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.sl-card .sl-facts dt {
+  padding-top: .2rem;
+  font: 650 .72rem/1.2 var(--sl-sans); letter-spacing: .12em; text-transform: uppercase;
+}
+.sl-card .sl-facts dd { margin: 0; }
+.sl-card section { margin-top: 1.1rem; }
+.sl-card .sl-related {
+  min-height: 44px; padding: .35rem 0; border: 0; background: none; color: inherit;
+  font: 500 1rem/1.35 var(--sl-serif); text-align: left; text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: .2em; cursor: pointer;
+}
+.sl-card .sl-open {
+  display: inline-flex; align-items: center; min-height: 44px; margin-top: 1.1rem;
+  padding: 0 18px; border-radius: 22px;
+  background: var(--sl-text); color: var(--sl-back);
+  font-weight: 600; text-decoration: none;
+}
+
+.sl-key h2 { margin-bottom: .6rem; }
+.sl-key li + li { margin-top: .5rem; }
+.sl-key .sl-button {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  text-align: left; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
+}
+.sl-key small { display: block; padding: .2rem 18px 0; font: italic .92rem/1.35 var(--sl-serif); }
+.sl-key p { margin-top: .9rem; font-size: .9rem; }
+
+/* On a phone the card is a sheet at the bottom, and the picture slides up. */
+@container (max-width: 699px) {
+  .sl-card {
+    top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 45%;
+    border-radius: 18px 18px 0 0;
+  }
+}
+`;

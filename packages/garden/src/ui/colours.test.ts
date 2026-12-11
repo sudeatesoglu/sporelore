@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, PAGE, PANEL } from './ui-colours.ts';
+import { contrast, PAGE, PANEL } from './colours.ts';
 
 describe('the colours of text', () => {
   it('measures contrast like WCAG does', () => {
