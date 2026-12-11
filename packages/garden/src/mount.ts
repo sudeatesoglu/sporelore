@@ -1,5 +1,8 @@
 import { type GardenData, GardenDataError, placeGarden, readGardenData } from '@sporelore/core';
-import { createScene } from './scene/scene.ts';
+import { type Mood, watchMood } from './mood.ts';
+import { createMoodButton } from './mood-button.ts';
+import { createScene, type GardenScene } from './scene/scene.ts';
+import { PAGE } from './ui-colours.ts';
 
 /**
  * Draws the garden into an element of the page and returns a function that
@@ -10,31 +13,65 @@ import { createScene } from './scene/scene.ts';
  * reads why instead of looking at an empty page.
  */
 export function mountGarden(host: HTMLElement, json: string): () => void {
+  const page = host.ownerDocument;
+  const frame = page.createElement('div');
+  Object.assign(frame.style, { position: 'relative', width: '100%', height: '100%' });
+  host.append(frame);
+
+  let scene: GardenScene | undefined;
+  const button = createMoodButton(page, () => mood.toggle());
+  const show = (now: Mood) => {
+    frame.dataset['mood'] = now;
+    frame.style.color = PAGE[now].text;
+    frame.style.background = PAGE[now].background;
+    button.show(now);
+    scene?.setNight(now === 'night');
+  };
+  const mood = watchMood(page.defaultView ?? globalThis.window, show);
+  show(mood.mood);
+  const unmount = () => {
+    mood.dispose();
+    scene?.dispose();
+    frame.remove();
+  };
+
   let garden: GardenData;
   try {
     garden = readGardenData(json);
   } catch (error) {
     if (!(error instanceof GardenDataError)) throw error;
-    return showMessage(host, error.message, 'alert');
+    showMessage(frame, error.message, 'alert');
+    return unmount;
   }
 
   const summary = describeGarden(garden);
-  if (garden.islands.length === 0) return showMessage(host, summary);
+  if (garden.islands.length === 0) {
+    showMessage(frame, summary);
+    return unmount;
+  }
   try {
-    return createScene(host, placeGarden(garden), garden.collectedAt, summary).dispose;
+    scene = createScene(
+      frame,
+      placeGarden(garden),
+      garden.collectedAt,
+      summary,
+      mood.mood === 'night',
+    );
+    frame.append(button.button);
   } catch (error) {
     // Some browsers have 3D switched off. The visitor still learns what is here.
     console.warn('The garden could not be drawn.', error);
-    return showMessage(host, `${summary} This browser cannot draw it in 3D.`);
+    showMessage(frame, `${summary} This browser cannot draw it in 3D.`);
   }
+  return unmount;
 }
 
-function showMessage(host: HTMLElement, text: string, role?: 'alert'): () => void {
+function showMessage(host: HTMLElement, text: string, role?: 'alert'): void {
   const message = host.ownerDocument.createElement('p');
   if (role) message.setAttribute('role', role);
+  Object.assign(message.style, { margin: '0', padding: '2rem' });
   message.textContent = text;
   host.append(message);
-  return () => message.remove();
 }
 
 function describeGarden({ owner, islands }: GardenData): string {

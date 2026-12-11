@@ -15,6 +15,8 @@ type Point = { readonly x: number; readonly y: number; readonly z: number };
 
 export type Threads = {
   readonly mesh: Mesh | undefined;
+  /** At night they glow green, like some real mycelium. */
+  blend(night: number): void;
   /** Lights the threads of a family and dims the others. Nothing given: all equal. */
   light(family: ReadonlySet<string> | undefined): void;
   /** Moves the light along the lit threads. */
@@ -41,13 +43,13 @@ export function createThreads(
     const to = places.get(thread.to);
     return from && to ? [{ ...thread, shape: tube(thread, from, to) }] : [];
   });
-  if (drawn.length === 0) return { mesh: undefined, light() {}, flow() {} };
+  if (drawn.length === 0) return { mesh: undefined, blend() {}, light() {}, flow() {} };
 
   const shape = mergeGeometries(drawn.map(({ shape }) => shape));
   for (const { shape: one } of drawn) one.dispose();
   const lit = new BufferAttribute(new Float32Array(shape.getAttribute('position').count), 1);
   shape.setAttribute('aLit', lit);
-  const uniforms = { uTime: { value: 0 }, uDim: { value: 0 } };
+  const uniforms = { uTime: { value: 0 }, uDim: { value: 0 }, uNight: { value: 0 } };
   const mesh = new Mesh(
     shape,
     new ShaderMaterial({
@@ -74,6 +76,9 @@ export function createThreads(
       }
       lit.needsUpdate = true;
       uniforms.uDim.value = family ? 1 : 0;
+    },
+    blend(night) {
+      uniforms.uNight.value = night;
     },
     flow(seconds) {
       uniforms.uTime.value = seconds;
@@ -113,11 +118,12 @@ void main() {
 
 /** Pale like real mycelium. A lit thread turns golden and light runs along it. */
 const FRAGMENT = `
-uniform float uTime, uDim;
+uniform float uTime, uDim, uNight;
 varying float vAlong, vLit;
 void main() {
   float pulse = smoothstep(.75, 1., fract(vAlong * 2. - uTime * .5));
-  vec3 colour = mix(vec3(.96, .93, .82), vec3(1., .8, .25) + pulse * .35, vLit);
-  float alpha = mix(.5 * mix(1., .25, uDim), .85 + pulse * .15, vLit);
-  gl_FragColor = vec4(colour, alpha);
+  vec3 pale = mix(vec3(.96, .93, .82), vec3(.4, .95, .65), uNight);
+  vec3 gold = mix(vec3(1., .8, .25), vec3(1., .82, .4), uNight) + pulse * .35;
+  float faint = mix(.5, .4, uNight) * mix(1., .25, uDim);
+  gl_FragColor = vec4(mix(pale, gold, vLit), mix(faint, .85 + pulse * .15, vLit));
 }`;

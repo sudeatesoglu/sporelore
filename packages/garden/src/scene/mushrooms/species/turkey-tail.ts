@@ -189,7 +189,7 @@ const PLANKS: Surface = {
 
 const LAMP: Surface = {
   name: 'lamp light',
-  paint: `E = ${glsl('#ffae33')} * .35;`,
+  paint: `E = ${glsl('#ffae33')} * (.35 + uNight * 2.);`,
   roughness: 0.4,
 };
 
