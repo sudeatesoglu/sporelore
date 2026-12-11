@@ -4,14 +4,18 @@ import '@fontsource-variable/fraunces/opsz.css';
 import '@fontsource-variable/fraunces/opsz-italic.css';
 import { mountGarden } from '@sporelore/garden';
 
+// While working on the garden, VITE_GARDEN can name another file in public/,
+// such as your own garden in garden.local.json, which git ignores.
+const GARDEN = import.meta.env['VITE_GARDEN'] ?? 'garden.json';
+
 const host = document.getElementById('garden');
 if (!host) throw new Error('The page has no #garden element.');
 
 try {
   // The file changes every day under the same name. "no-cache" asks the server
   // whether the browser's copy is still the latest before using it.
-  const answer = await fetch('./garden.json', { cache: 'no-cache' });
-  if (!answer.ok) throw new Error(`garden.json answered with ${answer.status}`);
+  const answer = await fetch(`./${GARDEN}`, { cache: 'no-cache' });
+  if (!answer.ok) throw new Error(`${GARDEN} answered with ${answer.status}`);
   mountGarden(host, await answer.text());
 } catch (error) {
   console.error(error);

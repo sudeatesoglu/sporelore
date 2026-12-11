@@ -9,6 +9,9 @@ dist/
 /logs/
 *.log
 
+# Your own garden while working on it (see CONTRIBUTING.md)
+*.local.json
+
 # Environment and secrets
 .env
 .env.*

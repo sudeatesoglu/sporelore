@@ -18,10 +18,11 @@ pnpm build
 `pnpm dev` shows a small example garden. To see a real one, collect it first:
 
 ```sh
-GITHUB_TOKEN=$(gh auth token) pnpm collect <username> --out apps/web/public/garden.json
+GITHUB_TOKEN=$(gh auth token) pnpm collect <username> --out apps/web/public/garden.local.json
+VITE_GARDEN=garden.local.json pnpm dev
 ```
 
-This replaces the example, so run `git restore apps/web/public/garden.json` before you commit. `pnpm collect --help` lists the options. Only public repositories are read, whatever the token can see.
+Git ignores `*.local.json`, so your garden never ends up in a commit and the example stays as it is. `pnpm collect --help` lists the options. Only public repositories are read, whatever the token can see.
 
 ## Where things live
 
