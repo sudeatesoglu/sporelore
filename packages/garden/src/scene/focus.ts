@@ -2,6 +2,8 @@ import type { Mushroom } from './mushrooms/grow.ts';
 
 /** How large other work on the same island stays while a family is chosen. */
 export const ASIDE = 0.4;
+/** How large work of another kind stays while one kind stands out. */
+export const OTHER_KIND = 0.12;
 
 /**
  * How large a mushroom is drawn while a family is chosen: the family in full,

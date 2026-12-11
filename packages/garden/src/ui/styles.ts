@@ -89,22 +89,36 @@ export const STYLES = `
   font-weight: 600; text-decoration: none;
 }
 
-.sl-key h2 { margin-bottom: .6rem; }
-.sl-key li + li { margin-top: .5rem; }
-.sl-key .sl-button {
-  display: flex; align-items: center; justify-content: space-between; width: 100%;
-  text-align: left; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 25%, transparent);
+.sl-key { width: min(290px, calc(100% - 32px)); padding: 14px 10px 10px; }
+.sl-key .sl-eyebrow { margin: 0 12px .5rem; }
+.sl-key ul { margin: 0; }
+.sl-kind, .sl-all {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px;
+  padding: 4px 12px 4px 6px; border: 0; border-radius: 12px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
 }
-.sl-key small { display: block; padding: .2rem 18px 0; font: italic .92rem/1.35 var(--sl-serif); }
-.sl-key p { margin-top: .9rem; font-size: .9rem; }
+.sl-kind:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.sl-kind[aria-pressed=true] { background: var(--sl-text); color: var(--sl-back); }
+.sl-picture { flex: none; width: 64px; height: 32px; }
+.sl-picture canvas { display: block; width: 100%; height: 100%; }
+.sl-name { flex: 1; font: 600 1rem/1.2 var(--sl-serif); }
+.sl-name small { display: block; font: italic 400 .85rem/1.3 var(--sl-serif); }
+.sl-count { font: 650 .8rem/1 var(--sl-sans); letter-spacing: .06em; }
+.sl-all {
+  justify-content: center; min-height: 44px; margin-top: 4px;
+  font-weight: 600; text-decoration: underline; text-underline-offset: .2em;
+}
+.sl-all[hidden] { display: none; }
 
 .sl-time {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
   display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1rem 14px;
   box-sizing: border-box; width: min(560px, calc(100% - 32px)); padding: 10px 18px 10px 10px;
 }
-.sl-time .sl-play { grid-row: span 2; min-width: 96px; padding: 0 14px; box-shadow: none;
-  background: var(--sl-text); color: var(--sl-back); }
+.sl-time .sl-play {
+  grid-row: span 2; min-width: 96px; padding: 0 14px; box-shadow: none;
+  background: var(--sl-text); color: var(--sl-back);
+}
 .sl-time input { width: 100%; min-height: 28px; margin: 0; accent-color: var(--sl-text); }
 .sl-time .sl-when {
   display: flex; justify-content: space-between; align-items: baseline; gap: .75rem;
@@ -114,6 +128,14 @@ export const STYLES = `
 .sl-time .sl-when span + span {
   font: 650 .72rem/1.2 var(--sl-sans); letter-spacing: .12em; text-transform: uppercase;
 }
+
+.sl-hint {
+  position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%);
+  margin: 0; padding: 8px 16px; border-radius: 18px; white-space: nowrap;
+  font-size: .9rem; pointer-events: none;
+}
+@container (max-width: 699px) { .sl-hint { white-space: normal; width: max-content; max-width: calc(100% - 32px); text-align: center; } }
+
 /* On a phone the card is a sheet at the bottom, and the picture slides up. */
 @container (max-width: 699px) {
   .sl-card {

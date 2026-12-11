@@ -2,6 +2,7 @@ import { type EventKind, type PlacedIsland, threadsOf } from '@sporelore/core';
 import {
   NeutralToneMapping,
   PCFShadowMap,
+  Plane,
   Raycaster,
   Scene,
   Vector2,
@@ -69,6 +70,8 @@ export function createScene(
 
   const canvas = page.createElement('canvas');
   canvas.setAttribute('role', 'img');
+  // It can take the focus, so the arrow keys move the garden.
+  canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', label);
   Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%' });
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -158,6 +161,20 @@ export function createScene(
     },
     choose,
   });
+
+  // A double click flies to that spot of the ground and comes closer.
+  const ground = new Plane(new Vector3(0, 1, 0), 0);
+  const spotOnGround = new Vector3();
+  const flyTo = (event: MouseEvent) => {
+    const box = canvas.getBoundingClientRect();
+    point.set(
+      ((event.clientX - box.left) / box.width) * 2 - 1,
+      1 - ((event.clientY - box.top) / box.height) * 2,
+    );
+    ray.setFromCamera(point, view.camera);
+    if (ray.ray.intersectPlane(ground, spotOnGround)) view.goTo(spotOnGround, 2);
+  };
+  canvas.addEventListener('dblclick', flyTo);
 
   // A picture is only drawn when something has changed. A garden that nobody
   // touches costs no battery.
@@ -278,6 +295,7 @@ export function createScene(
       resizes.disconnect();
       stopWatching();
       canvas.removeEventListener('webglcontextrestored', restore);
+      canvas.removeEventListener('dblclick', flyTo);
       browser.cancelAnimationFrame(next);
       browser.clearTimeout(flowing);
       view.dispose();

@@ -1,8 +1,10 @@
 import { type GardenData, GardenDataError, placeGarden, readGardenData } from '@sporelore/core';
 import { type Mood, watchMood } from './mood.ts';
+import { drawPortraits } from './scene/portraits.ts';
 import { createScene, type GardenScene } from './scene/scene.ts';
 import { connectCard } from './ui/choices.ts';
 import { PAGE, PANEL } from './ui/colours.ts';
+import { createHint } from './ui/hint.ts';
 import { createKey } from './ui/key.ts';
 import { createMoodButton } from './ui/mood-button.ts';
 import { STYLES } from './ui/styles.ts';
@@ -66,7 +68,12 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
       night: mood.mood === 'night',
       onChoose: card.show,
     });
-    const key = createKey(page, garden.islands, (kind) => scene?.highlight(kind));
+    const key = createKey(
+      page,
+      garden.islands,
+      (kind) => scene?.highlight(kind),
+      (species) => drawPortraits(species, page, { width: 128, height: 64 }),
+    );
     // The style sheet only comes with the garden: a message needs none.
     const styles = page.createElement('style');
     styles.textContent = STYLES;
@@ -75,7 +82,9 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     tools.append(key.button, button.button);
     const time = createTimelineBar(page, scene.timeline, (moment) => scene?.showUntil(moment));
     stopTime = time.dispose;
+    const canvas = frame.querySelector('canvas');
     frame.append(styles, tools, time.element, key.element, card.element);
+    if (canvas) frame.append(createHint(page, canvas));
   } catch (error) {
     // Some browsers have 3D switched off. The visitor still learns what is here.
     console.warn('The garden could not be drawn.', error);

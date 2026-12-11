@@ -1,5 +1,5 @@
 import { type EventKind, familiesOf, type Island } from '@sporelore/core';
-import { ASIDE, shareOf } from './focus.ts';
+import { OTHER_KIND, shareOf } from './focus.ts';
 import type { Mushroom } from './mushrooms/grow.ts';
 import { type Timeline, timelineOf } from './timeline.ts';
 
@@ -94,7 +94,7 @@ export class GardenState {
     const kind = this.kindOf.get(mushroom.eventId);
     return (
       shareOf(mushroom, this.familyNow, this.familyIslands, (id) => this.islandOf.get(id)) *
-      (this.kind && kind !== this.kind ? ASIDE : 1)
+      (this.kind && kind !== this.kind ? OTHER_KIND : 1)
     );
   }
 

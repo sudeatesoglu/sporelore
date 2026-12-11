@@ -1,10 +1,11 @@
-import { type EventKind, type Island, speciesOf } from '@sporelore/core';
+import { type EventKind, type Island, type SpeciesId, speciesOf } from '@sporelore/core';
 import { KIND_NAMES } from './describe.ts';
 
 /** The order of the key: large mushrooms first. */
 const KINDS: readonly EventKind[] = ['pull-request', 'issue', 'release', 'review', 'commit'];
-/** How many species the key names for a kind before it only counts the rest. */
-const NAMED = 3;
+
+/** Draws a small picture of each species; may fail when 3D is switched off. */
+export type Portraits = (species: readonly SpeciesId[]) => ReadonlyMap<string, HTMLCanvasElement>;
 
 export type Key = {
   /** The button that opens and closes the key. */
@@ -13,74 +14,104 @@ export type Key = {
 };
 
 /**
- * The key explains what grows for each kind of work in this garden. Choosing a
- * kind lets it stand out; choosing it again lets go.
+ * The key shows what grows for each kind of work in this garden, with a
+ * picture of its most common mushroom. Choosing a kind lets it stand out and
+ * the rest shrink; "Show all" or choosing it again lets go.
  */
 export function createKey(
   page: Document,
   islands: readonly Island[],
   highlight: (kind: EventKind | undefined) => void,
+  portraits: Portraits,
 ): Key {
   const panel = page.createElement('aside');
   panel.className = 'sl-panel sl-key';
   panel.id = 'sl-key';
-  panel.setAttribute('aria-label', 'Key');
+  panel.setAttribute('aria-label', 'Kinds of work');
   panel.hidden = true;
 
   const open = page.createElement('button');
   open.type = 'button';
   open.className = 'sl-button';
-  open.textContent = 'Key';
+  open.textContent = 'Kinds';
   open.setAttribute('aria-controls', panel.id);
   open.setAttribute('aria-expanded', 'false');
+
+  const events = islands.flatMap((island) => island.events);
+  const kinds = KINDS.flatMap((kind) => {
+    const ofKind = events.filter((event) => event.kind === kind);
+    if (ofKind.length === 0) return [];
+    const counts = Map.groupBy(ofKind, (event) => speciesOf(event));
+    const [[common]] = [...counts].sort((a, b) => b[1].length - a[1].length) as [
+      [ReturnType<typeof speciesOf>, unknown[]],
+    ];
+    return [{ kind, count: ofKind.length, species: common }];
+  });
+
+  const hint = page.createElement('p');
+  hint.className = 'sl-eyebrow';
+  hint.textContent = 'Tap a kind to find it';
+  const list = page.createElement('ul');
+  const all = page.createElement('button');
+  all.type = 'button';
+  all.className = 'sl-all';
+  all.textContent = 'Show all';
+  all.hidden = true;
+
+  const pictures = new Map<string, HTMLElement>();
+  const choices: HTMLButtonElement[] = [];
+  let chosen: EventKind | undefined;
+  const choose = (next: EventKind | undefined) => {
+    chosen = next;
+    for (const [i, choice] of choices.entries()) {
+      choice.setAttribute('aria-pressed', String(kinds[i]?.kind === chosen));
+    }
+    all.hidden = chosen === undefined;
+    highlight(chosen);
+  };
+
+  for (const { kind, count, species } of kinds) {
+    const choice = page.createElement('button');
+    choice.type = 'button';
+    choice.className = 'sl-kind';
+    choice.setAttribute('aria-pressed', 'false');
+    const picture = page.createElement('span');
+    picture.className = 'sl-picture';
+    pictures.set(species.id, picture);
+    const name = page.createElement('span');
+    name.className = 'sl-name';
+    name.textContent = KIND_NAMES[kind].many;
+    const mushroom = page.createElement('small');
+    mushroom.textContent = `such as ${species.name.toLowerCase()}`;
+    name.append(mushroom);
+    const number = page.createElement('span');
+    number.className = 'sl-count';
+    number.textContent = count.toLocaleString('en');
+    choice.append(picture, name, number);
+    choice.addEventListener('click', () => choose(chosen === kind ? undefined : kind));
+    choices.push(choice);
+    const item = page.createElement('li');
+    item.append(choice);
+    list.append(item);
+  }
+  all.addEventListener('click', () => choose(undefined));
+  panel.append(hint, list, all);
+
+  // The pictures are drawn the first time the key opens, not on every visit.
+  let drawn = false;
   open.addEventListener('click', () => {
     panel.hidden = !panel.hidden;
     open.setAttribute('aria-expanded', String(!panel.hidden));
-  });
-
-  const events = islands.flatMap((island) => island.events);
-  const title = page.createElement('h2');
-  title.textContent = 'What grows here';
-  const list = page.createElement('ul');
-  const choices: HTMLButtonElement[] = [];
-  let chosen: EventKind | undefined;
-  for (const kind of KINDS) {
-    const ofKind = events.filter((event) => event.kind === kind);
-    if (ofKind.length === 0) continue;
-    const choice = page.createElement('button');
-    choice.type = 'button';
-    choice.className = 'sl-button';
-    choice.setAttribute('aria-pressed', 'false');
-    const name = page.createElement('span');
-    name.textContent = KIND_NAMES[kind].many;
-    const count = page.createElement('span');
-    count.textContent = ofKind.length.toLocaleString('en');
-    choice.append(name, count);
-    choice.addEventListener('click', () => {
-      chosen = chosen === kind ? undefined : kind;
-      for (const other of choices) {
-        other.setAttribute('aria-pressed', String(other === choice && chosen === kind));
+    if (drawn || panel.hidden) return;
+    drawn = true;
+    try {
+      for (const [id, canvas] of portraits(kinds.map(({ species }) => species.id))) {
+        canvas.setAttribute('aria-hidden', 'true');
+        pictures.get(id)?.append(canvas);
       }
-      highlight(chosen);
-    });
-    choices.push(choice);
-
-    const item = page.createElement('li');
-    const species = page.createElement('small');
-    species.textContent = speciesNames(ofKind.map((event) => speciesOf(event).name));
-    item.append(choice, species);
-    list.append(item);
-  }
-  const help = page.createElement('p');
-  help.textContent = 'Choose a kind to let it stand out.';
-  panel.append(title, list, help);
+    } catch {
+      // Without 3D the key still works, only without pictures.
+    }
+  });
   return { button: open, element: panel };
-}
-
-/** "Fly agaric, Penny bun, Parasol and 2 more", most common first. */
-function speciesNames(names: readonly string[]): string {
-  const counts = Map.groupBy(names, (name) => name);
-  const common = [...counts].sort((a, b) => b[1].length - a[1].length).map(([name]) => name);
-  const rest = common.length - NAMED;
-  return common.slice(0, NAMED).join(', ') + (rest > 0 ? ` and ${rest} more` : '');
 }
