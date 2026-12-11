@@ -1,18 +1,12 @@
 import type { PlacedIsland } from '@sporelore/core';
-import {
-  type InstancedMesh,
-  type Material,
-  type Mesh,
-  NeutralToneMapping,
-  type Object3D,
-  PCFShadowMap,
-  Scene,
-  WebGLRenderer,
-} from 'three';
+import { NeutralToneMapping, PCFShadowMap, Scene, WebGLRenderer } from 'three';
 import { createView } from './camera.ts';
 import { createFloor } from './floor/floor.ts';
 import { heightOf } from './floor/planting.ts';
 import { addDaylight } from './light.ts';
+import { growIsland } from './mushrooms/grow.ts';
+import { createMushrooms } from './mushrooms/mushrooms.ts';
+import { release } from './release.ts';
 import type { SkinUniforms } from './skin.ts';
 
 const SKY = 'radial-gradient(ellipse at 50% 42%, #e9efdf, #b4cbbf 78%)';
@@ -45,13 +39,16 @@ export function createScene(
   renderer.toneMapping = NeutralToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  // Nothing on the floor moves, so its shadows are drawn once and kept.
+  // Nothing in the garden moves, so its shadows are drawn once and kept.
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
 
   const scene = new Scene();
   const uniforms: SkinUniforms = { uPixel: { value: 0.02 } };
-  scene.add(createFloor(islands, collectedAt, uniforms));
+  scene.add(
+    createFloor(islands, collectedAt, uniforms),
+    createMushrooms(islands.flatMap(growIsland), uniforms),
+  );
   const reach = islands.reduce(
     (most, { x, z, radius }) => Math.max(most, Math.hypot(x, z) + radius + 2),
     1,
@@ -107,7 +104,7 @@ export function createScene(
       browser.cancelAnimationFrame(next);
       view.dispose();
       removeLight();
-      scene.traverse(release);
+      release(scene);
       renderer.dispose();
       // Browsers allow only a few 3D canvases at a time and would keep this one
       // until the memory is cleaned up some day.
@@ -115,12 +112,4 @@ export function createScene(
       canvas.remove();
     },
   };
-}
-
-/** The graphics card's memory is not cleaned up by itself. */
-function release(object: Object3D): void {
-  const { geometry, material } = object as Partial<Mesh>;
-  geometry?.dispose();
-  for (const one of [material].flat()) (one as Material | undefined)?.dispose();
-  (object as Partial<InstancedMesh>).dispose?.();
 }

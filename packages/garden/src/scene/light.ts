@@ -21,7 +21,9 @@ export function addDaylight(
   small: boolean,
 ): () => void {
   const sky = new HemisphereLight('#fff8e8', '#8d8468', 0.95);
-  const sun = new DirectionalLight('#ffeed6', 2.5);
+  // Together with the sky, surfaces get about as much light as makes them look
+  // like the colour they were given. More light would turn red into neon.
+  const sun = new DirectionalLight('#fff0dc', 2);
   sun.position.set(-0.6 * reach, 1.2 * reach, 0.7 * reach);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(small ? SHADOW_SIZE.small : SHADOW_SIZE.large);

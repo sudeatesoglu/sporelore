@@ -1,4 +1,5 @@
 import { BufferAttribute, type BufferGeometry, Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type Triple = [number, number, number];
 
@@ -36,4 +37,18 @@ export function bend<Shape extends BufferGeometry>(
   }
   shape.computeVertexNormals();
   return shape;
+}
+
+/** Joins shapes that have the same surface into one, which is drawn in one go. */
+export function join(shapes: readonly BufferGeometry[]): BufferGeometry {
+  // Some shapes of Three.js share corners between triangles and some do not.
+  // Only shapes of one kind can be joined.
+  const mixed = shapes.some(({ index }) => !index);
+  return mergeGeometries(
+    shapes.map((shape) => {
+      const alike = mixed && shape.index ? shape.toNonIndexed() : shape;
+      if (!alike.hasAttribute('aPart')) markParts(alike, () => [0, 0, 0]);
+      return alike;
+    }),
+  );
 }

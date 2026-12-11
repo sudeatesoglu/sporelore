@@ -25,13 +25,14 @@ What the work was about comes from the title, read as a [Conventional Commit](ht
 | Glowing bonnet | *Mycena chlorophos* | review | any | yes | Shines green in the dark. |
 | Turkey tail | *Trametes versicolor* | release | any | yes | Grows on old stumps, in rings of many colours. |
 
-An issue or pull request that is still open is a closed button under its veil, whatever its species. It opens when the work is done.
+An issue or pull request that is still open is a closed button under its veil, whatever its species. It opens when the work is done. Work that was given up is a mushroom that has dried out: it keeps its shape and loses its colour.
 
 ## Adding a species
 
 1. Add an entry to [`packages/core/src/species/table.ts`](../packages/core/src/species/table.ts). Use a real species with its Latin name, and a note that is true.
 2. Add its line to the table above. A test compares the two.
-3. Draw its shape in the scene. (The scene is being built. Until then, the entry is enough.)
+3. Add a file with its look to [`packages/garden/src/scene/mushrooms/species`](../packages/garden/src/scene/mushrooms/species): the shapes, the surface and its colours in nature. Then add the look to `looks.ts` beside that folder.
+4. Run `pnpm dev` and open `/species.html`. It shows every species side by side, so you can see whether yours is easy to recognise.
 
 The rules do not have to change, and neither do existing gardens: a new species wins some events for itself, and every other mushroom stays what it was.
 
