@@ -1,0 +1,114 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { timelineOf } from '../scene/timeline.ts';
+import { type Clock, createTimelineBar, PLAYING_TIME } from './timeline-bar.ts';
+
+const DAY = 86_400_000;
+const START = Date.parse('2026-01-01T00:00:00Z');
+
+/** A clock that only moves when the test says so. */
+function fakeClock() {
+  let time = 0;
+  let waiting: (() => void) | undefined;
+  const clock: Clock = {
+    now: () => time,
+    frame(callback) {
+      waiting = callback;
+      return 1;
+    },
+    cancel() {
+      waiting = undefined;
+    },
+  };
+  return {
+    clock,
+    /** Lets this many milliseconds pass, in pictures of 16 milliseconds. */
+    pass(ms: number) {
+      for (let left = ms; left > 0 && waiting; left -= 16) {
+        time += 16;
+        const next = waiting;
+        waiting = undefined;
+        next();
+      }
+    },
+    running: () => waiting !== undefined,
+  };
+}
+
+function setUp(count: number) {
+  const dates = Array.from({ length: count }, (_, i) => START + i * DAY);
+  const timeline = timelineOf(dates);
+  const shown: (number | undefined)[] = [];
+  const time = fakeClock();
+  const bar = createTimelineBar(document, timeline, (moment) => shown.push(moment), time.clock);
+  document.body.replaceChildren(bar.element);
+  const element = bar.element;
+  return {
+    dates,
+    timeline,
+    shown,
+    time,
+    bar,
+    play: element.querySelector('button') as HTMLButtonElement,
+    slider: element.querySelector('input') as HTMLInputElement,
+    text: () => element.querySelector('.sl-when')?.textContent,
+  };
+}
+
+const slideTo = (slider: HTMLInputElement, value: number) => {
+  slider.value = String(value);
+  slider.dispatchEvent(new Event('input'));
+};
+
+describe('createTimelineBar', () => {
+  it('starts with the garden as it is now', () => {
+    const { shown, slider, text } = setUp(10);
+    expect(shown).toEqual([undefined]);
+    expect(slider.value).toBe('1000');
+    expect(text()).toBe('10 January 202610 of 10');
+  });
+
+  it('removes exactly what came later when the slider moves back', () => {
+    const { dates, timeline, shown, slider } = setUp(10);
+    slideTo(slider, 400);
+    const moment = shown.at(-1) ?? Number.NaN;
+    expect(moment).toBeLessThan(timeline.end);
+    const left = dates.filter((date) => timeline.growth(date, moment) > 0);
+    expect(left).toEqual(dates.filter((date) => date <= moment));
+    expect(slider.getAttribute('aria-valuetext')).toMatch(` ${left.length} of 10 grown`);
+  });
+
+  it.each([10, 5000])('plays %i pieces of work from the first to now in the same time', (count) => {
+    const { shown, time, play } = setUp(count);
+    play.click();
+    expect(play.textContent).toContain('Pause');
+    time.pass(PLAYING_TIME / 2);
+    const middle = shown.at(-1) ?? Number.NaN;
+    time.pass(PLAYING_TIME);
+    expect(time.running()).toBe(false);
+    expect(shown.at(-1)).toBeUndefined();
+    expect(play.textContent).toContain('Play');
+    const moments = shown.slice(1, -1) as number[];
+    expect(moments.every((moment, i) => i === 0 || moment >= (moments[i - 1] ?? 0))).toBe(true);
+    expect(middle).toBeGreaterThan(moments[0] ?? 0);
+  });
+
+  it('pauses, and stops playing when the slider is moved', () => {
+    const { time, play, slider } = setUp(10);
+    play.click();
+    time.pass(100);
+    play.click();
+    expect(time.running()).toBe(false);
+    play.click();
+    expect(time.running()).toBe(true);
+    slideTo(slider, 10);
+    expect(time.running()).toBe(false);
+  });
+
+  it('stops when it is taken away', () => {
+    const { time, play, bar } = setUp(10);
+    play.click();
+    bar.dispose();
+    expect(time.running()).toBe(false);
+  });
+});

@@ -24,6 +24,17 @@ describe('createFireflies', () => {
     expect(onLarge).toBeGreaterThan(onSmall * 2);
   });
 
+  it('flies only above islands that have grown', () => {
+    const fireflies = createFireflies(ISLANDS);
+    fireflies.grow((island) => (island === 0 ? 1 : 0));
+    const shown = [...fireflies.points.geometry.getAttribute('aShown').array];
+    const corners = fireflies.points.geometry.getAttribute('position');
+    for (const [i, value] of shown.entries()) {
+      const onFirst = Math.hypot(corners.getX(i), corners.getZ(i)) <= 10;
+      expect(value).toBe(onFirst ? 1 : 0);
+    }
+  });
+
   it('shows them only at night', () => {
     const fireflies = createFireflies(ISLANDS);
     expect(fireflies.points.visible).toBe(false);

@@ -46,6 +46,25 @@ describe('createThreads', () => {
     expect([...(threads.mesh?.geometry.getAttribute('aLit').array ?? [])]).not.toContain(1);
   });
 
+  it('knows when each thread grew, in days after the first', () => {
+    const threads = createThreads(
+      [
+        thread('pull', 'issue'),
+        { ...thread('other pull', 'other issue'), since: '2026-05-03T12:00:00Z' },
+      ],
+      PLACES,
+    );
+    const since = new Set(threads.mesh?.geometry.getAttribute('aSince').array);
+    expect([...since]).toEqual([0, 2.5]);
+    const material = threads.mesh?.material as unknown as {
+      uniforms: { uUntil: { value: number } };
+    };
+    threads.until(Date.parse('2026-05-02T00:00:00Z'));
+    expect(material.uniforms.uUntil.value).toBe(1);
+    threads.until(undefined);
+    expect(material.uniforms.uUntil.value).toBeGreaterThan(1e6);
+  });
+
   it('stays on the ground on an island and arches over the water between islands', () => {
     const highest = (to: string) => {
       const { mesh } = createThreads([thread('pull', to)], PLACES);

@@ -21,7 +21,11 @@ export type Threads = {
   light(family: ReadonlySet<string> | undefined): void;
   /** Moves the light along the lit threads. */
   flow(seconds: number): void;
+  /** Shows only threads that had grown by this moment. Nothing given: all. */
+  until(moment: number | undefined): void;
 };
+
+const DAY = 86_400_000;
 
 /** Just above the ground, so that the moss does not cover them. */
 const LIFT = 0.05;
@@ -43,13 +47,29 @@ export function createThreads(
     const to = places.get(thread.to);
     return from && to ? [{ ...thread, shape: tube(thread, from, to) }] : [];
   });
-  if (drawn.length === 0) return { mesh: undefined, blend() {}, light() {}, flow() {} };
+  if (drawn.length === 0) return { mesh: undefined, blend() {}, light() {}, flow() {}, until() {} };
 
   const shape = mergeGeometries(drawn.map(({ shape }) => shape));
   for (const { shape: one } of drawn) one.dispose();
   const lit = new BufferAttribute(new Float32Array(shape.getAttribute('position').count), 1);
   shape.setAttribute('aLit', lit);
-  const uniforms = { uTime: { value: 0 }, uDim: { value: 0 }, uNight: { value: 0 } };
+  // When each thread grew, in days after the first one: a float of the
+  // graphics card is too coarse for milliseconds since 1970.
+  const origin = Math.min(...drawn.map(({ since }) => Date.parse(since)));
+  const since = new Float32Array(lit.count);
+  let at = 0;
+  for (const { since: date, shape: one } of drawn) {
+    const count = one.getAttribute('position').count;
+    since.fill((Date.parse(date) - origin) / DAY, at, at + count);
+    at += count;
+  }
+  shape.setAttribute('aSince', new BufferAttribute(since, 1));
+  const uniforms = {
+    uTime: { value: 0 },
+    uDim: { value: 0 },
+    uNight: { value: 0 },
+    uUntil: { value: 1e9 },
+  };
   const mesh = new Mesh(
     shape,
     new ShaderMaterial({
@@ -83,6 +103,9 @@ export function createThreads(
     flow(seconds) {
       uniforms.uTime.value = seconds;
     },
+    until(moment) {
+      uniforms.uUntil.value = moment === undefined ? 1e9 : (moment - origin) / DAY;
+    },
   };
 }
 
@@ -108,19 +131,21 @@ function tube(thread: Thread, from: Point, to: Point): BufferGeometry {
 }
 
 const VERTEX = `
-attribute float aLit;
-varying float vAlong, vLit;
+attribute float aLit, aSince;
+varying float vAlong, vLit, vSince;
 void main() {
   vAlong = uv.x;
   vLit = aLit;
+  vSince = aSince;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
 }`;
 
 /** Pale like real mycelium. A lit thread turns golden and light runs along it. */
 const FRAGMENT = `
-uniform float uTime, uDim, uNight;
-varying float vAlong, vLit;
+uniform float uTime, uDim, uNight, uUntil;
+varying float vAlong, vLit, vSince;
 void main() {
+  if (vSince > uUntil) discard;
   float pulse = smoothstep(.75, 1., fract(vAlong * 2. - uTime * .5));
   vec3 pale = mix(vec3(.96, .93, .82), vec3(.4, .95, .65), uNight);
   vec3 gold = mix(vec3(1., .8, .25), vec3(1., .82, .4), uNight) + pulse * .35;
