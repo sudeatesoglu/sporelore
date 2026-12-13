@@ -1,28 +1,42 @@
 import { type EventKind, randomFrom } from '@sporelore/core';
 
-/** Seconds in one beat: slow, like a music box winding down. */
-export const BEAT = 60 / 66;
-export const BAR = 4 * BEAT;
+/**
+ * Seconds in one beat. The night is slower, like a music box winding down.
+ */
+export const beatOf = (night: boolean): number => (night ? 60 / 64 : 60 / 74);
+export const barOf = (night: boolean): number => 4 * beatOf(night);
 
 /** The frequency of a MIDI note number; 69 is A above middle C. */
 export const frequencyOf = (note: number): number => 440 * 2 ** ((note - 69) / 12);
 
+export type Chord = {
+  /** A low, round note under the chord. */
+  readonly bass: number;
+  /** The notes held above it. */
+  readonly notes: readonly number[];
+};
+
 /**
- * Four warm chords in D major that come round again and again. Each is a low
- * root and four notes above it, as MIDI numbers.
+ * Four chords in F major that come round again and again, two bars each:
+ * home, a little sad, warm, and longing to go home. The old, simple turn of
+ * many lullabies and songs.
  */
-export const CHORDS: readonly (readonly number[])[] = [
-  [38, 57, 61, 64, 66], // D major with C sharp and E: Dmaj9
-  [35, 54, 57, 62, 66], // B minor seventh
-  [31, 50, 54, 59, 62], // G major seventh
-  [33, 52, 57, 61, 64], // A major, open
+export const CHORDS: readonly Chord[] = [
+  { bass: 41, notes: [53, 57, 60, 64] }, // F major seventh
+  { bass: 38, notes: [50, 57, 60, 65] }, // D minor seventh
+  { bass: 34, notes: [53, 57, 58, 62] }, // B flat major seventh
+  { bass: 36, notes: [52, 55, 57, 60] }, // C sixth
 ];
+/** How many bars each chord is held. */
+export const CHORD_BARS = 2;
 
-/** The notes the music box may play: D major pentatonic, two octaves up. */
-const MELODY_NOTES = [74, 76, 78, 81, 83, 86, 88, 90];
+export const chordAt = (bar: number): Chord => {
+  const step = Math.floor(bar / CHORD_BARS);
+  return CHORDS[((step % CHORDS.length) + CHORDS.length) % CHORDS.length] ?? (CHORDS[0] as Chord);
+};
 
-export const chordAt = (bar: number): readonly number[] =>
-  CHORDS[((bar % CHORDS.length) + CHORDS.length) % CHORDS.length] ?? [];
+/** The notes the music box may play: F major pentatonic, lowest first. */
+export const MELODY_NOTES = [65, 67, 69, 72, 74, 77, 79, 81];
 
 export type Note = {
   /** When in the bar, in beats from its start. */
@@ -30,39 +44,61 @@ export type Note = {
   readonly note: number;
   /** How hard it is struck, from 0 to 1. */
   readonly strength: number;
+  /** Left (-1) to right (1): low notes a little left, high ones right. */
+  readonly pan: number;
 };
 
-/** Places in a bar where the music box may play, strong ones first. */
-const PLACES = [0, 2, 1, 3, 1.5, 3.5];
+/** Eighths in a bar. */
+const SLOTS = 8;
 
 /**
- * The music box in one bar. Every bar has its own few notes, chosen by its
- * number, and every eighth bar rests. Strong beats prefer notes of the chord.
+ * A short tune that wanders over the pentatonic notes, step by step, one for
+ * every phrase of four bars. Hearing it come back is what makes it a tune.
+ * Empty places are rests.
  */
-export function melodyFor(bar: number): readonly Note[] {
-  if (bar % 8 === 7) return [];
-  const random = randomFrom(`melody ${bar}`);
-  const count = 2 + Math.floor(random() * 3);
-  const chord = new Set(chordAt(bar).map((note) => note % 12));
-  const places = PLACES.slice(0, 4)
-    .concat(PLACES.slice(4).filter(() => random() < 0.4))
-    .sort(() => random() - 0.5)
-    .slice(0, count)
-    .sort((a, b) => a - b);
-  return places.map((beat) => {
-    const strong = Number.isInteger(beat) && beat % 2 === 0;
-    const choices = strong ? MELODY_NOTES.filter((note) => chord.has(note % 12)) : MELODY_NOTES;
-    const note = choices[Math.floor(random() * choices.length)] ?? 74;
-    return { beat, note, strength: strong ? 0.9 : 0.55 + random() * 0.25 };
+function motifOf(phrase: number, night: boolean): readonly number[] {
+  const random = randomFrom(`motif ${phrase}`);
+  let place = 2 + Math.floor(random() * 3);
+  return Array.from({ length: SLOTS }, (_, slot) => {
+    place = Math.max(0, Math.min(MELODY_NOTES.length - 1, place + Math.floor(random() * 5) - 2));
+    const chance = slot % 2 ? (night ? 0.3 : 0.45) : 0.78;
+    return random() < chance ? place : -1;
   });
+}
+
+/**
+ * The music box in one bar. A phrase plays its tune three times, each time
+ * a little different, and then half of it, like taking a breath. Every
+ * sixteenth bar is silent. At night it plays an octave lower.
+ */
+export function melodyFor(bar: number, night = false): readonly Note[] {
+  if (bar % 16 === 15) return [];
+  const motif = motifOf(Math.floor(bar / 4), night);
+  const random = randomFrom(`melody ${bar}`);
+  const last = bar % 4 === 3;
+  const notes: Note[] = [];
+  for (const [slot, place] of motif.entries()) {
+    if (place < 0 || (last && slot >= SLOTS / 2)) continue;
+    // Now and then a neighbour note, so no two times are the same.
+    const index = random() < 0.15 ? Math.min(MELODY_NOTES.length - 1, place + 1) : place;
+    const note = (MELODY_NOTES[index] ?? 65) - (night ? 12 : 0);
+    notes.push({
+      // A hand is never exactly on time.
+      beat: slot / 2 + (random() - 0.5) * 0.03,
+      note,
+      strength: slot % 4 === 0 ? 1 : 0.7,
+      pan: (index - 3.5) * 0.12,
+    });
+  }
+  return notes;
 }
 
 /** Which note of the chord each kind of work sounds, and how high. */
 const KIND_NOTES: Readonly<Record<EventKind, { readonly of: number; readonly up: number }>> = {
   'pull-request': { of: 1, up: 12 },
   issue: { of: 2, up: 12 },
-  release: { of: 3, up: 24 },
-  review: { of: 4, up: 12 },
+  release: { of: 0, up: 24 },
+  review: { of: 3, up: 12 },
   commit: { of: 0, up: 0 },
 };
 
@@ -72,12 +108,11 @@ const KIND_NOTES: Readonly<Record<EventKind, { readonly of: number; readonly up:
  * pick one of the chord's notes by their id.
  */
 export function noteOfWork(eventId: string, kind: EventKind, bar: number): number {
-  const chord = chordAt(bar);
+  const { notes } = chordAt(bar);
   if (kind === 'commit') {
-    const tones = chord.slice(1);
-    const pick = Math.floor(randomFrom(`${eventId} note`)() * tones.length);
-    return (tones[pick] ?? 62) + 24;
+    const pick = Math.floor(randomFrom(`${eventId} note`)() * notes.length);
+    return (notes[pick] ?? 60) + 24;
   }
   const { of, up } = KIND_NOTES[kind];
-  return (chord[of] ?? 62) + up;
+  return (notes[of] ?? 60) + up;
 }

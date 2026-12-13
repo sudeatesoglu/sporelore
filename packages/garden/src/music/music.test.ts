@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
-import { LEVELS, loudest, peakOf, type Sound } from './levels.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bend, CEILING, KNEE, LEVELS, loudest, peakOf, type Sound } from './levels.ts';
 import { createMusic, type Timers } from './music.ts';
-import { BAR } from './score.ts';
+import { barOf } from './score.ts';
+
+const BAR = barOf(false);
+
 import { RINGS, type Synth } from './synth.ts';
 
 type Played = { sound: Sound; start: number; end: number };
@@ -18,8 +21,14 @@ function fakeSynth() {
     now: () => time,
     box: (_note, at) => add('box', at, RINGS.box),
     pad: (_note, at, length) => add('pad', at, length + RINGS.padFade),
+    bass: (_note, at) => add('bass', at, RINGS.bass),
     bird: (at) => add('nature', at, RINGS.bird),
-    cricket: (at) => add('nature', at, RINGS.cricket),
+    dove: (at) => add('nature', at, RINGS.dove),
+    owl: (at) => {
+      calls.push('owl');
+      add('nature', at, RINGS.owl);
+    },
+    cricket: (at) => add('crickets', at, RINGS.cricket),
     growth: (_note, at) => add('growth', at, RINGS.growth),
     fade: (on) => calls.push(on ? 'fade in' : 'fade out'),
     setNight: (night) => calls.push(`night ${night}`),
@@ -105,7 +114,20 @@ describe('the loudness', () => {
   });
 
   it('counts the overtones of a voice', () => {
-    expect(peakOf('box')).toBeCloseTo(LEVELS.box.gain * 1.42);
+    expect(peakOf('box')).toBeCloseTo(LEVELS.box.gain * 1.38);
+  });
+
+  it('lets quiet sound through untouched and never lets anything reach full scale', () => {
+    for (const x of [0, 0.1, -0.3, KNEE]) expect(bend(x)).toBe(x);
+    // The browser never hands the last step more than 1, but even so.
+    expect(bend(1000)).toBeLessThanOrEqual(CEILING);
+    for (const x of [0.7, 1, 5]) {
+      expect(bend(x)).toBeLessThan(CEILING);
+      expect(bend(-x)).toBeGreaterThan(-CEILING);
+      expect(bend(x)).toBeGreaterThan(KNEE);
+    }
+    // Louder stays louder: it bends, it does not fold.
+    expect(bend(0.8)).toBeLessThan(bend(0.9));
   });
 });
 
@@ -122,13 +144,23 @@ describe('createMusic', () => {
     expect(played).toEqual([]);
   });
 
-  it('plays chords and the music box once turned on', () => {
+  it('plays chords, a bass and the kalimba once turned on', () => {
     const { music, played, calls, run } = setUp();
     music.toggle();
     run(3 * BAR);
     expect(calls).toContain('fade in');
-    expect(played.some(({ sound }) => sound === 'pad')).toBe(true);
-    expect(played.some(({ sound }) => sound === 'box')).toBe(true);
+    for (const sound of ['pad', 'bass', 'box'] as const) {
+      expect(played.some((one) => one.sound === sound)).toBe(true);
+    }
+  });
+
+  it('holds each chord for two bars, and plays more slowly at night', () => {
+    const day = setUp();
+    day.music.toggle();
+    day.run(8 * BAR);
+    const starts = day.played.filter(({ sound }) => sound === 'bass').map(({ start }) => start);
+    expect(starts[1] ?? 0).toBeCloseTo((starts[0] ?? 0) + 2 * BAR);
+    expect(barOf(true)).toBeGreaterThan(BAR);
   });
 
   it('never lets more voices ring than a sound has, even in a burst of growth', () => {
@@ -151,22 +183,29 @@ describe('createMusic', () => {
     expect(played.some(({ sound }) => sound === 'growth')).toBe(true);
   });
 
-  it('plays crickets at night and birds by day', () => {
+  it('plays crickets and now and then an owl at night, and birds by day', () => {
     const night = setUp();
     night.music.setNight(true);
     night.music.toggle();
-    night.run(20 * BAR);
+    night.run(60 * BAR);
     expect(night.calls).toContain('night 1');
-    const sounds = night.played.filter(({ sound }) => sound === 'nature');
-    expect(sounds.length).toBeGreaterThan(0);
-    for (const { start, end } of sounds) expect(end - start).toBeCloseTo(RINGS.cricket);
+    expect(night.played.filter(({ sound }) => sound === 'crickets').length).toBeGreaterThan(100);
+    const owls = night.calls.filter((call) => call === 'owl').length;
+    expect(owls).toBeGreaterThan(0);
+    expect(owls).toBeLessThanOrEqual(10);
+    for (const { start, end } of night.played.filter(({ sound }) => sound === 'nature')) {
+      expect(end - start).toBeCloseTo(RINGS.owl);
+    }
 
     const day = setUp();
     day.music.toggle();
-    day.run(20 * BAR);
-    const birds = day.played.filter(({ sound }) => sound === 'nature');
-    expect(birds.length).toBeGreaterThan(0);
-    for (const { start, end } of birds) expect(end - start).toBeCloseTo(RINGS.bird);
+    day.run(40 * BAR);
+    const calls = day.played.filter(({ sound }) => sound === 'nature');
+    expect(calls.length).toBeGreaterThan(5);
+    expect(day.played.some(({ sound }) => sound === 'crickets')).toBe(false);
+    for (const { start, end } of calls) {
+      expect([RINGS.bird, RINGS.dove]).toContainEqual(expect.closeTo(end - start));
+    }
   });
 
   it('stops while the tab is hidden and goes on when it comes back', () => {
@@ -193,6 +232,29 @@ describe('createMusic', () => {
     expect(looking()).toBe(false);
     flush();
     expect(calls.at(-1)).toBe('suspend');
+  });
+
+  it('looks for due notes with the timers of the page, and stops them when taken away', () => {
+    vi.useFakeTimers();
+    try {
+      const fake = fakeSynth();
+      const music = createMusic(document, () => fake.synth);
+      music.toggle();
+      const before = fake.played.length;
+      fake.advance(5 * BAR);
+      vi.advanceTimersByTime(1000);
+      expect(fake.played.length).toBeGreaterThan(before);
+      music.toggle();
+      vi.advanceTimersByTime(1000);
+      expect(fake.calls.at(-1)).toBe('suspend');
+      music.dispose();
+      const after = fake.played.length;
+      fake.advance(5 * BAR);
+      vi.advanceTimersByTime(1000);
+      expect(fake.played.length).toBe(after);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('closes its sound when it is taken away', () => {
