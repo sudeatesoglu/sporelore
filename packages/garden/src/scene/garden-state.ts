@@ -23,7 +23,14 @@ export class GardenState {
   private kind: EventKind | undefined;
   private moment: number | undefined;
 
-  constructor(work: readonly Island[], calm: boolean) {
+  /**
+   * `births` says when each cell of ground appears, over all islands in the
+   * order of their land.
+   */
+  constructor(
+    work: readonly Island[],
+    private readonly births: readonly number[] = [],
+  ) {
     const events = work.flatMap(({ id, events: list }) =>
       list.map((event) => ({ ...event, island: id })),
     );
@@ -31,7 +38,7 @@ export class GardenState {
     this.islandOf = new Map(events.map(({ id, island }) => [id, island]));
     this.kindOf = new Map(events.map(({ id, kind }) => [id, kind]));
     this.dateOf = new Map(events.map(({ id, date }) => [id, Date.parse(date)]));
-    this.timeline = timelineOf([...this.dateOf.values()], calm);
+    this.timeline = timelineOf([...this.dateOf.values()]);
     this.islandStarts = work.map(({ events: list }) =>
       Math.min(...list.map(({ id }) => this.dateOf.get(id) ?? 0)),
     );
@@ -98,15 +105,21 @@ export class GardenState {
     );
   }
 
-  /** How far a piece of work has grown at the moment shown. */
+  /** Whether a piece of work had been done at the moment shown: 1 or 0. */
   growthOf(eventId: string): number {
     if (this.moment === undefined) return 1;
-    return this.timeline.growth(this.dateOf.get(eventId) ?? 0, this.moment);
+    return this.timeline.grown(this.dateOf.get(eventId) ?? 0, this.moment) ? 1 : 0;
   }
 
-  /** How far an island's ground has grown, by the island's number. */
+  /** Whether an island had any work at the moment shown, by its number. */
   islandGrowth(island: number): number {
     if (this.moment === undefined) return 1;
-    return this.timeline.growth(this.islandStarts[island] ?? 0, this.moment);
+    return this.timeline.grown(this.islandStarts[island] ?? 0, this.moment) ? 1 : 0;
+  }
+
+  /** Whether a cell of ground had appeared at the moment shown. */
+  cellGrowth(cell: number): number {
+    if (this.moment === undefined) return 1;
+    return this.timeline.grown(this.births[cell] ?? 0, this.moment) ? 1 : 0;
   }
 }

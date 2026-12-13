@@ -20,8 +20,11 @@ const PLANT_SHAPES: Readonly<Record<PlantKind, () => BufferGeometry>> = {
  */
 export type Floor = {
   readonly group: Group;
-  /** Sizes each island's ground; `shareOf` gets the island's number. */
-  grow(shareOf: (island: number) => number): void;
+  /**
+   * Sizes each cell of ground with what grows on it. `shareOf` gets the
+   * number of the cell among all islands, in the order of their land.
+   */
+  grow(shareOf: (cell: number) => number): void;
 };
 
 export function createFloor(
@@ -30,9 +33,16 @@ export function createFloor(
   uniforms: SkinUniforms,
 ): Floor {
   const planted = islands.map((island) => plantIsland(island, collectedAt));
-  // Which island each tile and plant belongs to, by its number in the list.
-  const tiles = planted.flatMap((island, at) => island.tiles.map((tile) => ({ ...tile, at })));
-  const plants = planted.flatMap((island, at) => island.plants.map((plant) => ({ ...plant, at })));
+  // Which cell each tile and plant belongs to, counted over all islands.
+  const firsts = planted.map((_, i) =>
+    planted.slice(0, i).reduce((sum, island) => sum + island.tiles.length, 0),
+  );
+  const tiles = planted.flatMap((island, i) =>
+    island.tiles.map((tile, cell) => ({ ...tile, at: (firsts[i] ?? 0) + cell })),
+  );
+  const plants = planted.flatMap((island, i) =>
+    island.plants.map((plant) => ({ ...plant, at: (firsts[i] ?? 0) + plant.cell })),
+  );
   const layers: { mesh: InstancedMesh; list: readonly (Copy & { at: number })[] }[] = [];
   const add = (mesh: InstancedMesh, list: readonly (Copy & { at: number })[]) => {
     layers.push({ mesh, list });

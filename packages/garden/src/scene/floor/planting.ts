@@ -23,6 +23,8 @@ export type Plant = {
   readonly size: number;
   readonly turn: number;
   readonly colour: Color;
+  /** The number of the land cell it grows on, so it appears with it. */
+  readonly cell: number;
 };
 
 export type Planting = { readonly tiles: readonly Tile[]; readonly plants: readonly Plant[] };
@@ -72,7 +74,7 @@ export function plantIsland(placed: PlacedIsland, collectedAt: string): Planting
   const tiles: Tile[] = [];
   const plants: Plant[] = [];
 
-  for (const cell of placed.land) {
+  for (const [number, cell] of placed.land.entries()) {
     const random = randomFrom(`${placed.island.id} floor ${cell.x},${cell.z}`);
     const free = !taken.has(`${cell.x},${cell.z}`);
     const shade = random();
@@ -101,6 +103,7 @@ export function plantIsland(placed: PlacedIsland, collectedAt: string): Planting
         size,
         turn: random() * 2 * Math.PI,
         colour,
+        cell: number,
       });
     const varied = (colour: Color, hue: number, light: number) =>
       colour.offsetHSL((random() - 0.5) * hue, 0, (random() - 0.5) * light);

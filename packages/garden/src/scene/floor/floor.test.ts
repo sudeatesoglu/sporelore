@@ -36,16 +36,16 @@ describe('createFloor', () => {
     expect(moss).toBeInstanceOf(InstancedMesh);
   });
 
-  it('grows the ground of each island on its own', () => {
+  it('grows each cell of ground on its own', () => {
     const floor = createFloor(islands(2), '2026-06-01T00:00:00Z', skinUniforms());
-    floor.grow((island) => (island === 0 ? 1 : 0));
+    floor.grow((cell) => (cell === 0 ? 1 : 0));
     const moss = floor.group.children[0] as InstancedMesh;
     const sizes = Array.from({ length: moss.count }, (_, i) => {
       const matrix = new Matrix4();
       moss.getMatrixAt(i, matrix);
       return matrix.getMaxScaleOnAxis();
     });
-    expect(sizes.some((size) => size > 0.5)).toBe(true);
+    expect(sizes.filter((size) => size > 0.5)).toHaveLength(1);
     expect(sizes.some((size) => size < 0.01)).toBe(true);
   });
 });

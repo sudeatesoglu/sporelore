@@ -28,6 +28,7 @@ const WORK = [
   ]),
   island('second', [event('late', '2026-06-01T00:00:00Z')]),
 ];
+const BIRTHS = [Date.parse('2026-03-01T00:00:00Z'), Date.parse('2026-05-01T00:00:00Z')];
 const mushroom = (eventId: string): Mushroom => ({
   eventId,
   look: 'fly-agaric',
@@ -39,7 +40,7 @@ const mushroom = (eventId: string): Mushroom => ({
 
 describe('GardenState', () => {
   it('chooses a piece of work with its family, and lets go', () => {
-    const state = new GardenState(WORK, false);
+    const state = new GardenState(WORK, BIRTHS);
     expect(state.choose('pull')).toEqual({ chosen: true, family: true });
     expect([...(state.family ?? [])].sort()).toEqual(['issue', 'pull']);
     expect(state.choose('pull')).toEqual({ chosen: false, family: false });
@@ -50,7 +51,7 @@ describe('GardenState', () => {
   });
 
   it('lets other work on the family islands step back', () => {
-    const state = new GardenState(WORK, false);
+    const state = new GardenState(WORK, BIRTHS);
     state.choose('pull');
     expect(state.goalOf(mushroom('pull'))).toBe(1);
     expect(state.goalOf(mushroom('alone'))).toBe(ASIDE);
@@ -58,7 +59,7 @@ describe('GardenState', () => {
   });
 
   it('lets one kind stand out everywhere', () => {
-    const state = new GardenState(WORK, false);
+    const state = new GardenState(WORK, BIRTHS);
     expect(state.highlight('commit')).toBe(true);
     expect(state.highlight('commit')).toBe(false);
     expect(state.goalOf(mushroom('late'))).toBe(1);
@@ -66,7 +67,7 @@ describe('GardenState', () => {
   });
 
   it('shows only what was done by a moment, ground included', () => {
-    const state = new GardenState(WORK, false);
+    const state = new GardenState(WORK, BIRTHS);
     expect(state.growthOf('late')).toBe(1);
     expect(state.showUntil(Date.parse('2026-04-01T00:00:00Z'))).toBe(true);
     expect(state.showUntil(Date.parse('2026-04-01T00:00:00Z'))).toBe(false);
@@ -76,13 +77,16 @@ describe('GardenState', () => {
     expect(state.islandGrowth(1)).toBe(0);
     expect(state.canChoose('late')).toBe(false);
     expect(state.choose('late')).toEqual({ chosen: false, family: false });
+    expect(state.cellGrowth(0)).toBe(1);
+    expect(state.cellGrowth(1)).toBe(0);
     state.showUntil(undefined);
     expect(state.islandGrowth(1)).toBe(1);
+    expect(state.cellGrowth(1)).toBe(1);
     expect(state.until).toBeUndefined();
   });
 
   it('knows who was chosen', () => {
-    const state = new GardenState(WORK, false);
+    const state = new GardenState(WORK, BIRTHS);
     state.choose('alone');
     expect(state.chosen).toBe('alone');
   });
