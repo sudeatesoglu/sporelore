@@ -110,6 +110,38 @@ export const STYLES = `
 }
 .sl-all[hidden] { display: none; }
 
+.sl-list {
+  position: absolute; top: 76px; left: 16px; max-height: calc(100% - 92px); overflow: auto;
+  box-sizing: border-box; width: min(360px, calc(100% - 32px)); padding: 16px 10px 10px;
+}
+.sl-list h2 { margin: 0 12px .5rem; }
+.sl-list summary {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;
+  border-radius: 12px; cursor: pointer;
+}
+.sl-list summary:hover, .sl-work:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.sl-list ol { margin: 0 0 .5rem; padding: 0; list-style: none; }
+.sl-work {
+  display: block; width: 100%; padding: 8px 12px 8px 24px; border: 0; border-radius: 12px;
+  background: transparent; color: inherit; font: 500 1rem/1.35 var(--sl-serif);
+  text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer;
+}
+.sl-work small {
+  display: block; font: 650 .68rem/1.4 var(--sl-sans); letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.sl-list .sl-island {
+  display: inline-block; margin: 0 0 .3rem 24px; padding: 6px 0; color: inherit;
+  font-weight: 600; text-underline-offset: .2em;
+}
+.sl-list.sl-flat {
+  position: static; max-height: none; width: auto; max-width: 720px;
+  margin: 0 auto 2rem; box-shadow: none;
+}
+.sl-frame > p { max-width: 720px; margin: 0 auto !important; box-sizing: border-box; }
+
 .sl-time {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
   display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .1rem 14px;

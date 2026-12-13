@@ -10,6 +10,7 @@ import { connectCard } from './ui/choices.ts';
 import { PAGE, PANEL } from './ui/colours.ts';
 import { createHint } from './ui/hint.ts';
 import { createKey } from './ui/key.ts';
+import { createList } from './ui/list.ts';
 import { createMoodButton } from './ui/mood-button.ts';
 import { createSoundButton } from './ui/sound-button.ts';
 import { STYLES } from './ui/styles.ts';
@@ -83,9 +84,23 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
       (kind) => scene?.highlight(kind),
       (species) => drawPortraits(species, page, { width: 128, height: 64 }),
     );
-    // The style sheet only comes with the garden: a message needs none.
-    const styles = page.createElement('style');
-    styles.textContent = STYLES;
+    // Every piece of work, for a keyboard or a screen reader: opening one shows
+    // the garden as it is now, flies to it and opens its card.
+    const list = createList(page, garden.islands, {
+      open(eventId) {
+        time.showNow();
+        // Where the list and the card together would cover the garden, the
+        // list steps aside, and closing the card leads back to its button.
+        if (frame.clientWidth >= ROOM_FOR_BOTH) card.open(eventId);
+        else {
+          list.close();
+          card.open(eventId, list.button);
+        }
+      },
+    });
+    // The key and the list share a place: one closes the other.
+    key.button.addEventListener('click', () => list.close());
+    list.button.addEventListener('click', () => key.close());
     const tools = page.createElement('div');
     tools.className = 'sl-tools';
     // The music needs its own context, made on the first click: browsers let
@@ -99,6 +114,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
         return sound.on;
       }),
       key.button,
+      list.button,
       button.button,
     );
     // While the timeline moves forward, each piece of work that grows sounds.
@@ -113,14 +129,35 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     stopTime = time.dispose;
     growOnFirstVisit(view, garden.owner.link, scene, time);
     const canvas = frame.querySelector('canvas');
-    frame.append(styles, tools, time.element, key.element, card.element);
+    frame.append(styles(page), tools, key.element, list.element, time.element, card.element);
     if (canvas) frame.append(createHint(page, canvas));
   } catch (error) {
     // Some browsers have 3D switched off. The visitor still learns what is here.
     console.warn('The garden could not be drawn.', error);
-    showMessage(frame, `${summary} This browser cannot draw it in 3D.`);
+    stopTime();
+    stopTime = () => {};
+    music?.dispose();
+    music = undefined;
+    scene?.dispose();
+    scene = undefined;
+    frame.replaceChildren(styles(page));
+    frame.style.overflow = 'auto';
+    showMessage(
+      frame,
+      `${summary} This browser cannot draw it in 3D, so here is all of it as a list.`,
+    );
+    frame.append(createList(page, garden.islands, { always: true }).element);
   }
   return unmount;
+}
+
+/** Pixels wide a garden must be to show the list and the card side by side. */
+const ROOM_FOR_BOTH = 1100;
+
+function styles(page: Document): HTMLStyleElement {
+  const sheet = page.createElement('style');
+  sheet.textContent = STYLES;
+  return sheet;
 }
 
 function showMessage(host: HTMLElement, text: string, role?: 'alert'): void {

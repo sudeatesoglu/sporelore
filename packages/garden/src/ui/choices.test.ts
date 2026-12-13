@@ -42,6 +42,7 @@ function setUp(mushroomAt: { x: number; y: number }) {
     choose: vi.fn((id: string | undefined) => card.show(id)),
     whereIs: vi.fn(() => mushroomAt),
     slide: vi.fn(),
+    flyTo: vi.fn(),
   };
   const card = connectCard(frame, ISLANDS, () => garden);
   frame.append(card.element);
@@ -80,6 +81,59 @@ describe('connectCard', () => {
     expect(card.element.hidden).toBe(true);
     card.show('missing');
     expect(card.element.hidden).toBe(true);
+  });
+
+  it('opens work chosen from outside, flies to it, and gives the focus back on Escape', async () => {
+    const { card, garden } = setUp({ x: 200, y: 600 });
+    const from = document.createElement('button');
+    document.body.append(from);
+    from.focus();
+    vi.useFakeTimers();
+    try {
+      card.open('pull');
+      expect(garden.flyTo).toHaveBeenCalledWith('pull');
+      expect(document.activeElement?.textContent).toBe('ring once');
+      // Once the picture has flown there, the mushroom comes out from behind the card.
+      vi.advanceTimersByTime(1000);
+      expect(garden.slide).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+    card.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(card.element.hidden).toBe(true);
+    expect(document.activeElement).toBe(from);
+  });
+
+  it('gives the focus to the place it is told to when the card closes', () => {
+    const { card } = setUp({ x: 200, y: 100 });
+    const back = document.createElement('button');
+    document.body.append(back);
+    card.open('pull', back);
+    card.show(undefined);
+    expect(document.activeElement).toBe(back);
+  });
+
+  it('moves the focus into the card when the work open already is opened again', () => {
+    const { card } = setUp({ x: 200, y: 100 });
+    card.show('pull');
+    const from = document.createElement('button');
+    document.body.append(from);
+    from.focus();
+    card.open('pull');
+    expect(document.activeElement?.textContent).toBe('ring once');
+  });
+
+  it('does not give the focus back into a panel that was closed meanwhile', () => {
+    const { card } = setUp({ x: 200, y: 100 });
+    const panel = document.createElement('div');
+    const from = document.createElement('button');
+    panel.append(from);
+    document.body.append(panel);
+    from.focus();
+    card.open('pull');
+    panel.hidden = true;
+    card.show(undefined);
+    expect(document.activeElement).not.toBe(from);
   });
 
   it('does not slide when the card closed in the meantime', async () => {

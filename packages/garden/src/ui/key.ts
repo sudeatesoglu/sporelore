@@ -11,6 +11,7 @@ export type Key = {
   /** The button that opens and closes the key. */
   readonly button: HTMLButtonElement;
   readonly element: HTMLElement;
+  close(): void;
 };
 
 /**
@@ -97,11 +98,23 @@ export function createKey(
   all.addEventListener('click', () => choose(undefined));
   panel.append(hint, list, all);
 
+  const show = (shown: boolean) => {
+    panel.hidden = !shown;
+    open.setAttribute('aria-expanded', String(shown));
+  };
+  panel.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    // Escape closes only this panel, not the card or anything behind it.
+    event.stopPropagation();
+    show(false);
+    open.focus();
+  });
   // The pictures are drawn the first time the key opens, not on every visit.
   let drawn = false;
   open.addEventListener('click', () => {
-    panel.hidden = !panel.hidden;
-    open.setAttribute('aria-expanded', String(!panel.hidden));
+    show(panel.hidden !== false);
+    // The key opens where it is read: the focus moves to its first kind.
+    if (!panel.hidden) choices[0]?.focus();
     if (drawn || panel.hidden) return;
     drawn = true;
     try {
@@ -113,5 +126,5 @@ export function createKey(
       // Without 3D the key still works, only without pictures.
     }
   });
-  return { button: open, element: panel };
+  return { button: open, element: panel, close: () => show(false) };
 }

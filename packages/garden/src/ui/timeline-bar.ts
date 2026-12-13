@@ -20,6 +20,8 @@ export type TimelineBar = {
   readonly element: HTMLElement;
   /** Plays the whole story from bare soil, as if Play were pressed. */
   playFromStart(): void;
+  /** Stops playing and shows the garden as it is now. */
+  showNow(): void;
   dispose(): void;
 };
 
@@ -109,6 +111,10 @@ export function createTimelineBar(
       stop();
       set(0);
       start();
+    },
+    showNow() {
+      stop();
+      if (share < 1) set(1);
     },
     dispose: stop,
   };

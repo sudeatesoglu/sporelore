@@ -95,6 +95,18 @@ describe('createTimelineBar', () => {
     vi.restoreAllMocks();
   });
 
+  it('stops and shows the garden as it is now when asked to', () => {
+    const { bar, shown, play, time } = setUp(10);
+    bar.playFromStart();
+    time.pass(1000);
+    bar.showNow();
+    expect(shown.at(-1)).toBeUndefined();
+    expect(play.textContent).toContain('Play');
+    const count = shown.length;
+    bar.showNow();
+    expect(shown).toHaveLength(count);
+  });
+
   it('starts from bare soil', () => {
     const { slider, text } = setUp(10);
     slideTo(slider, 0);
