@@ -24,10 +24,10 @@ export class Springs {
   step(goalOf: (index: number) => number, seconds: number, calm: boolean): boolean {
     const dt = Math.min(LONGEST, Math.max(0, seconds));
     let moving = false;
-    for (let i = 0; i < this.values.length; i++) {
+    for (const [i, value] of this.values.entries()) {
       const goal = goalOf(i);
-      const value = this.values[i] ?? 0;
-      const speed = this.speeds[i] ?? 0;
+      // Both arrays are made together, with the same length.
+      const speed = this.speeds[i] as number;
       if (calm || (Math.abs(goal - value) < 1e-3 && Math.abs(speed) < 1e-2)) {
         this.values[i] = goal;
         this.speeds[i] = 0;

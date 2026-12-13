@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { timelineOf } from '../scene/timeline.ts';
 import { type Clock, createTimelineBar, playingTime } from './timeline-bar.ts';
 
@@ -69,6 +69,32 @@ describe('playingTime', () => {
 });
 
 describe('createTimelineBar', () => {
+  it('plays the whole story from bare soil when asked to', () => {
+    const { bar, shown, time, play, text } = setUp(10);
+    bar.playFromStart();
+    expect(text()).toContain('Bare soil');
+    expect(play.textContent).toContain('Pause');
+    time.pass(playingTime(10) + 100);
+    expect(shown.at(-1)).toBeUndefined();
+    expect(play.textContent).toContain('Play');
+  });
+
+  it('plays with the clock of the page and stops when taken away', async () => {
+    const shown: (number | undefined)[] = [];
+    const bar = createTimelineBar(document, timelineOf([START, START + DAY]), (moment) =>
+      shown.push(moment),
+    );
+    const frames = vi.spyOn(window, 'requestAnimationFrame');
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+    bar.playFromStart();
+    expect(frames).toHaveBeenCalled();
+    await new Promise((done) => setTimeout(done, 50));
+    bar.dispose();
+    expect(cancel).toHaveBeenCalled();
+    expect(shown.length).toBeGreaterThan(1);
+    vi.restoreAllMocks();
+  });
+
   it('starts from bare soil', () => {
     const { slider, text } = setUp(10);
     slideTo(slider, 0);
