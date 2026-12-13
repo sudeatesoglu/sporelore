@@ -7,6 +7,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { SHADOW_LAYER } from './detail.ts';
 
 /** Sharp enough for a fern's shadow, and not too much for a phone. */
 const SHADOW_SIZE = { large: 4096, small: 2048 };
@@ -68,6 +69,8 @@ export function addLight(
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   const { camera } = sun.shadow;
+  // The sun sees the simple shapes that are kept for shadows.
+  camera.layers.enable(SHADOW_LAYER);
   [camera.left, camera.right, camera.top, camera.bottom] = [-reach, reach, reach, -reach];
   [camera.near, camera.far] = [0.1, reach * 4];
   scene.add(sky, sun, sun.target);

@@ -16,6 +16,7 @@
   "packageManager": "pnpm@12.14.0",
   "scripts": {
     "collect": "node packages/collector/src/cli.ts",
+    "sample": "node scripts/sample-garden.mjs",
     "dev": "pnpm --filter @sporelore/web dev",
     "lint": "biome check --error-on-warnings .",
     "lint:fix": "biome check --write .",

@@ -1,5 +1,14 @@
 import { randomFrom } from '@sporelore/core';
-import { Box3, NeutralToneMapping, OrthographicCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import {
+  Box3,
+  Frustum,
+  Matrix4,
+  NeutralToneMapping,
+  OrthographicCamera,
+  Scene,
+  Vector3,
+  WebGLRenderer,
+} from 'three';
 import { addLight } from './light.ts';
 import { type Mushroom, naturalColour } from './mushrooms/grow.ts';
 import { LOOKS, type LookId } from './mushrooms/looks.ts';
@@ -27,11 +36,18 @@ export function drawPortraits(
     const scene = new Scene();
     const uniforms = skinUniforms();
     const light = addLight(scene, renderer, 4, true);
-    const mushrooms = createMushrooms(threeOf(look), uniforms).group;
-    scene.add(mushrooms);
+    const bed = createMushrooms(threeOf(look), uniforms);
+    scene.add(bed.group);
 
-    const { camera, pixel } = closeUp(new Box3().setFromObject(mushrooms), width, height);
+    const { camera, pixel } = closeUp(new Box3().setFromObject(bed.group), width, height);
     uniforms.uPixel.value = pixel;
+    // A picture is a close look at all three.
+    bed.show(
+      new Frustum().setFromProjectionMatrix(
+        new Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      ),
+      0,
+    );
     renderer.render(scene, camera);
     const picture = page.createElement('canvas');
     [picture.width, picture.height] = [width, height];
@@ -67,7 +83,7 @@ function threeOf(look: LookId): Mushroom[] {
 
 function widthOf(look: LookId): number {
   const box = new Box3();
-  for (const { shape } of LOOKS[look].build()) {
+  for (const { shape } of LOOKS[look].build(1)) {
     shape.computeBoundingBox();
     if (shape.boundingBox) box.union(shape.boundingBox);
   }

@@ -7,7 +7,7 @@ const WIDE = 0.32;
 /** Three red cups, close to the ground. The inside is darker. */
 export const scarletElfCup: Look = {
   colours: ['#c0181a', '#d22a22', '#a81420'],
-  build() {
+  build(detail) {
     const cup = markParts(
       turned(
         [
@@ -22,6 +22,8 @@ export const scarletElfCup: Look = {
         ],
         16,
         30,
+        detail,
+        8,
       ),
       (x, y, z) => [x / WIDE, y, z / WIDE],
     );

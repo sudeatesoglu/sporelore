@@ -8,6 +8,7 @@ import {
   Vector2,
   Vector3,
 } from 'three';
+import { cuts, type Detail } from '../detail.ts';
 import { bend, join, markParts } from '../geometry.ts';
 
 type Point = readonly [out: number, up: number];
@@ -72,19 +73,26 @@ const CAPS = {
 } as const satisfies Record<string, readonly Point[]>;
 
 /** Turns a half outline around the middle, as on a potter's wheel. */
-export function turned(outline: readonly Point[], steps: number, around: number): LatheGeometry {
+export function turned(
+  outline: readonly Point[],
+  steps: number,
+  around: number,
+  detail: Detail = 1,
+  /** The fewest sides around: a stem a pixel or two wide can have three. */
+  fewest = 5,
+): LatheGeometry {
   const points = new SplineCurve(outline.map(([out, up]) => new Vector2(out, up)))
-    .getPoints(steps)
+    .getPoints(cuts(steps, detail, 2))
     // A radius of exactly 0 gives triangles without a surface and broken light.
     .map(({ x, y }) => new Vector2(Math.max(1e-4, x), y));
-  return new LatheGeometry(points, around);
+  return new LatheGeometry(points, cuts(around, detail, fewest));
 }
 
 /** The same with straight lines between the points. */
-const folded = (outline: readonly Point[], around: number): LatheGeometry =>
+const folded = (outline: readonly Point[], around: number, detail: Detail): LatheGeometry =>
   new LatheGeometry(
     outline.map(([out, up]) => new Vector2(out, up)),
-    around,
+    cuts(around, detail, 5),
   );
 
 export type CapSize = {
@@ -99,10 +107,12 @@ export type CapSize = {
 export function cap(
   form: keyof typeof CAPS,
   { radius, at, height }: CapSize,
-  { steps = 12, around = 40 } = {},
+  { steps = 12, around = 40, detail = 1 } = {},
 ): BufferGeometry {
   const outline = CAPS[form].map(([out, up]): Point => [out * radius, at + up * height]);
-  return markParts(turned(outline, steps, around), (x, y, z) => [
+  // A large cap shows its corners sooner than a small one.
+  const fewest = radius >= 0.3 ? 8 : 5;
+  return markParts(turned(outline, steps, around, detail, fewest), (x, y, z) => [
     x / radius,
     (y - at) / height,
     z / radius,
@@ -114,7 +124,7 @@ export function gills(
   { radius, at }: CapSize,
   stemRadius: number,
   depth: number,
-  around = 40,
+  { around = 40, detail = 1 } = {},
 ): BufferGeometry {
   return markParts(
     folded(
@@ -125,6 +135,7 @@ export function gills(
         [radius * 0.95, at - 0.01],
       ],
       around,
+      detail,
     ),
     (x, _, z) => [x / radius, 0, z / radius],
   );
@@ -141,7 +152,7 @@ export type StemSize = {
 
 export function stem(
   { bottom, top, height, foot = 1.25, curve = 0.05 }: StemSize,
-  { steps = 8, around = 14 } = {},
+  { steps = 8, around = 14, detail = 1 } = {},
 ): BufferGeometry {
   const straight = turned(
     [
@@ -154,6 +165,8 @@ export function stem(
     ],
     steps,
     around,
+    detail,
+    3,
   );
   markParts(straight, (x, y, z) => {
     const radius = Math.hypot(x, z) || 1;
@@ -165,7 +178,12 @@ export function stem(
 }
 
 /** The skirt that the veil leaves on a stem. */
-export function skirt(radius: number, at: number, width: number): BufferGeometry {
+export function skirt(
+  radius: number,
+  at: number,
+  width: number,
+  detail: Detail = 1,
+): BufferGeometry {
   const flat = folded(
     [
       [radius * 0.98, at + 0.02],
@@ -174,6 +192,7 @@ export function skirt(radius: number, at: number, width: number): BufferGeometry
       [radius + width * 0.9, at - width * 0.8],
     ],
     24,
+    detail,
   );
   return bend(
     markParts(flat, () => [0, 0, 0]),
@@ -191,12 +210,16 @@ export function warts(
   count: number,
   size: number,
   seed: string,
+  detail: Detail = 1,
 ): BufferGeometry {
   const random = randomFrom(seed);
   const upwards = new Vector3(0, 1, 0);
+  // Seen from far, a few larger dots read as the same white spots.
+  const shown = cuts(count, detail, 6);
+  const grown = size * Math.sqrt(count / shown);
   return join(
-    Array.from({ length: count }, (_, i) => {
-      const out = Math.min(0.95, Math.sqrt((i + 0.4) / count) * 0.97);
+    Array.from({ length: shown }, (_, i) => {
+      const out = Math.min(0.95, Math.sqrt((i + 0.4) / shown) * 0.97);
       // Turning by the golden angle spreads them evenly, like seeds in a sunflower.
       const angle = i * 2.39996 + random() * 0.7;
       const up = Math.sqrt(1 - out * out * 0.97);
@@ -206,8 +229,8 @@ export function warts(
         (Math.sin(angle) * out) / radius,
       ).normalize();
 
-      const wide = size * (1.15 - out * 0.55) * (0.6 + random() * 0.8);
-      const wart = bend(new IcosahedronGeometry(wide, 1), (corner) => {
+      const wide = grown * (1.15 - out * 0.55) * (0.6 + random() * 0.8);
+      const wart = bend(new IcosahedronGeometry(wide, detail < 1 ? 0 : 1), (corner) => {
         const rough = 0.8 + 0.4 * Math.sin(corner.x * 190 + corner.z * 130 + out * 40);
         corner.x *= rough;
         corner.z *= rough;

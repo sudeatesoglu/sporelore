@@ -1,5 +1,6 @@
 import { randomFrom } from '@sporelore/core';
 import { BufferAttribute, type BufferGeometry, SphereGeometry } from 'three';
+import { cuts, type Detail } from '../../detail.ts';
 import type { Look } from '../look.ts';
 import { stem } from '../shapes.ts';
 import { STEM } from '../surfaces.ts';
@@ -11,7 +12,7 @@ const PITS = 74;
  * between two points becomes a ridge. Where one point is clearly the closest,
  * the surface is pressed in. For the surface, `p.x` is the depth of the pit.
  */
-function honeycomb(): BufferGeometry {
+function honeycomb(detail: Detail): BufferGeometry {
   const random = randomFrom('morel');
   const pits = Array.from({ length: PITS }, (_, i) => {
     const y = 1 - ((i + 0.5) / PITS) * 2;
@@ -20,7 +21,7 @@ function honeycomb(): BufferGeometry {
     return { x: out * Math.cos(angle), y, z: out * Math.sin(angle) };
   });
 
-  const head = new SphereGeometry(1, 56, 44);
+  const head = new SphereGeometry(1, cuts(56, detail, 8), cuts(44, detail, 6));
   const corners = head.getAttribute('position');
   const parts = new Float32Array(corners.count * 3);
   for (let i = 0; i < corners.count; i++) {
@@ -45,9 +46,9 @@ function honeycomb(): BufferGeometry {
 
 export const morel: Look = {
   colours: ['#b08a52', '#9a7544', '#c09a62'],
-  build: () => [
+  build: (detail) => [
     {
-      shape: honeycomb(),
+      shape: honeycomb(detail),
       surface: {
         name: 'morel head',
         paint: `
@@ -59,7 +60,7 @@ export const morel: Look = {
       },
     },
     {
-      shape: stem({ bottom: 0.16, top: 0.14, height: 0.5, foot: 1.15, curve: 0.01 }),
+      shape: stem({ bottom: 0.16, top: 0.14, height: 0.5, foot: 1.15, curve: 0.01 }, { detail }),
       surface: STEM,
       colour: '#eadfc6',
     },

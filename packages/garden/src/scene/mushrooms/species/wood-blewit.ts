@@ -20,13 +20,18 @@ export const VIOLET_CAP: Surface = {
 
 export const woodBlewit: Look = {
   colours: ['#77589c', '#8c70ac', '#664a8e', '#9d83b0'],
-  build() {
+  build(detail) {
     const size: CapSize = { radius: 0.5, at: 0.5, height: 0.2 };
     return [
-      { shape: cap('convex', size), surface: VIOLET_CAP },
-      { shape: gills(size, 0.07, 0.09), surface: GILLS, colour: '#a18bb8' },
+      { shape: cap('convex', size, { detail }), surface: VIOLET_CAP },
       {
-        shape: stem({ bottom: 0.11, top: 0.085, height: 0.5, foot: 1.35, curve: 0.04 }),
+        shape: gills(size, 0.07, 0.09, { detail }),
+        surface: GILLS,
+        colour: '#a18bb8',
+        seenUntil: 1,
+      },
+      {
+        shape: stem({ bottom: 0.11, top: 0.085, height: 0.5, foot: 1.35, curve: 0.04 }, { detail }),
         surface: STEM,
         colour: '#b3a0c2',
       },

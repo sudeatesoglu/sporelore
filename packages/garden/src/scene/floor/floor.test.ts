@@ -1,6 +1,7 @@
 import { placeGarden } from '@sporelore/core';
-import { InstancedMesh, Matrix4 } from 'three';
+import { Matrix4 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { drawn, everywhere } from '../sight.fixture.ts';
 import { skinUniforms } from '../skin.ts';
 import { createFloor } from './floor.ts';
 import { fernShape, grassShape, leafShape, mossShape, soilShape, stoneShape } from './shapes.ts';
@@ -21,25 +22,37 @@ const islands = (count: number) =>
 
 describe('createFloor', () => {
   it('needs as many draw calls for five islands as for one', () => {
-    const floor = (count: number) =>
-      createFloor(islands(count), '2026-06-01T00:00:00Z', skinUniforms()).group;
-    expect(floor(5).children).toHaveLength(floor(1).children.length);
-    expect(floor(5).children.length).toBeLessThanOrEqual(6);
+    const calls = (count: number) => {
+      const floor = createFloor(islands(count), '2026-06-01T00:00:00Z', skinUniforms());
+      floor.show(everywhere(), 0);
+      return drawn(floor.group).length;
+    };
+    expect(calls(5)).toBe(calls(1));
+    expect(calls(5)).toBeLessThanOrEqual(6);
   });
 
   it('draws a tile for every cell', () => {
     const placed = islands(3);
-    const [moss] = createFloor(placed, '2026-06-01T00:00:00Z', skinUniforms()).group.children;
-    expect((moss as InstancedMesh).count).toBe(
-      placed.reduce((sum, { land }) => sum + land.length, 0),
-    );
-    expect(moss).toBeInstanceOf(InstancedMesh);
+    const floor = createFloor(placed, '2026-06-01T00:00:00Z', skinUniforms());
+    floor.show(everywhere(), 0);
+    const [moss] = drawn(floor.group);
+    expect(moss?.count).toBe(placed.reduce((sum, { land }) => sum + land.length, 0));
+  });
+
+  it('leaves out grass and leaves when seen from far away', () => {
+    const floor = createFloor(islands(3), '2026-06-01T00:00:00Z', skinUniforms());
+    floor.show(everywhere(), 0);
+    const close = drawn(floor.group).length;
+    floor.show(everywhere(), 2);
+    expect(drawn(floor.group).length).toBeLessThan(close);
   });
 
   it('grows each cell of ground on its own', () => {
     const floor = createFloor(islands(2), '2026-06-01T00:00:00Z', skinUniforms());
     floor.grow((cell) => (cell === 0 ? 1 : 0));
-    const moss = floor.group.children[0] as InstancedMesh;
+    floor.show(everywhere(), 0);
+    const [moss] = drawn(floor.group);
+    if (!moss) throw new Error('no moss');
     const sizes = Array.from({ length: moss.count }, (_, i) => {
       const matrix = new Matrix4();
       moss.getMatrixAt(i, matrix);
@@ -59,7 +72,7 @@ describe('the shapes of the floor', () => {
     ['leaf', leafShape],
     ['stone', stoneShape],
   ])('%s has usable numbers for every corner', (_, build) => {
-    const shape = build();
+    const shape = build(1);
     const corners = shape.getAttribute('position').count;
     for (const name of ['position', 'normal', 'aPart']) {
       const values = shape.getAttribute(name);

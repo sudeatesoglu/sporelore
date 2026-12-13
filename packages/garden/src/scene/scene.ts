@@ -1,31 +1,26 @@
-import { type EventKind, type PlacedIsland, threadsOf } from '@sporelore/core';
+import type { EventKind, PlacedIsland } from '@sporelore/core';
 import {
+  Frustum,
+  Matrix4,
   NeutralToneMapping,
   PCFShadowMap,
   Plane,
   Raycaster,
-  Scene,
   Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three';
 import { createView } from './camera.ts';
-import { createFireflies } from './fireflies.ts';
+import { fillScene } from './content.ts';
+import { levelFor } from './detail.ts';
 import { birthsOf } from './floor/births.ts';
-import { createFloor } from './floor/floor.ts';
-import { heightOf } from './floor/planting.ts';
 import { Change } from './focus.ts';
 import { GardenState } from './garden-state.ts';
-import { createGlow } from './glow.ts';
 import { addLight } from './light.ts';
-import { growIsland, type Mushroom } from './mushrooms/grow.ts';
-import { createMushrooms } from './mushrooms/mushrooms.ts';
+import type { Mushroom } from './mushrooms/grow.ts';
 import { watchPointer } from './pointer.ts';
 import { release } from './release.ts';
-import { skinUniforms } from './skin.ts';
-import { createSky } from './sky.ts';
 import { Springs } from './springs.ts';
-import { createThreads } from './threads.ts';
 import type { Timeline } from './timeline.ts';
 
 export type SceneOptions = {
@@ -90,36 +85,20 @@ export function createScene(
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
 
-  const scene = new Scene();
-  const uniforms = skinUniforms();
-  const mushrooms = islands.flatMap(growIsland);
-  const bed = createMushrooms(mushrooms, uniforms);
-  const work = islands.map(({ island }) => island);
-  const threads = createThreads(
-    threadsOf(work),
-    new Map(mushrooms.map((mushroom) => [mushroom.eventId, mushroom])),
-  );
-  const discs = islands.map(({ island, x, z, radius }) => ({
-    x,
-    y: heightOf(island.id),
-    z,
-    radius,
-  }));
-  const sky = createSky();
-  const glow = createGlow(mushrooms);
-  const fireflies = createFireflies(discs);
-  const floor = createFloor(islands, collectedAt, uniforms);
-  scene.add(
-    sky.mesh,
-    floor.group,
-    bed.group,
-    fireflies.points,
-    ...[threads.mesh, glow.mesh].flatMap((mesh) => mesh ?? []),
-  );
-  const reach = islands.reduce(
-    (most, { x, z, radius }) => Math.max(most, Math.hypot(x, z) + radius + 2),
-    1,
-  );
+  const {
+    scene,
+    uniforms,
+    mushrooms,
+    bed,
+    work,
+    threads,
+    discs,
+    sky,
+    glow,
+    fireflies,
+    floor,
+    reach,
+  } = fillScene(islands, collectedAt);
   const small = host.clientWidth < 700;
   let light = addLight(scene, renderer, reach, small);
 
@@ -192,6 +171,14 @@ export function createScene(
   };
   canvas.addEventListener('dblclick', flyTo);
 
+  // Shadows are drawn for the whole garden, so while it grows they are drawn
+  // again only a few times a second, and once more when it has settled.
+  let shadowsAt = 0;
+  let shadowsLate = false;
+  const SHADOWS_EVERY = 120;
+  const sight = new Frustum();
+  const seen = new Matrix4();
+
   // A picture is only drawn when something has changed. A garden that nobody
   // touches costs no battery.
   let next = 0;
@@ -232,9 +219,13 @@ export function createScene(
         shown.set(mushroom.eventId, share);
         return share * grownOf(mushroom);
       });
-      renderer.shadowMap.needsUpdate = true;
+      shadowsLate = true;
       resizing = done < 1;
       if (resizing || growing) redraw();
+    }
+    if (shadowsLate && (now - shadowsAt >= SHADOWS_EVERY || !(resizing || growing))) {
+      renderer.shadowMap.needsUpdate = true;
+      [shadowsAt, shadowsLate] = [now, false];
     }
     if (nightNow !== nightTo) {
       blend(nightFrom + (nightTo - nightFrom) * dusk.progress(now));
@@ -252,7 +243,17 @@ export function createScene(
       }, 1000 / 30);
     }
     uniforms.uPixel.value = view.pixel();
-    renderer.render(scene, view.camera);
+    // Only what can be in the picture is handed to the graphics card, and only
+    // as finely as its size on the screen is worth.
+    const { camera } = view;
+    camera.updateMatrixWorld();
+    sight.setFromProjectionMatrix(
+      seen.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const level = levelFor(1 / view.pixel());
+    bed.show(sight, level);
+    floor.show(sight, level);
+    renderer.render(scene, camera);
   };
   const redraw = () => {
     if (gone) return;
