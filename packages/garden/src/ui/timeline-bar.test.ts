@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
 import { timelineOf } from '../scene/timeline.ts';
-import { type Clock, createTimelineBar, PLAYING_TIME } from './timeline-bar.ts';
+import { type Clock, createTimelineBar, playingTime } from './timeline-bar.ts';
 
 const DAY = 86_400_000;
 const START = Date.parse('2026-01-01T00:00:00Z');
@@ -60,7 +60,21 @@ const slideTo = (slider: HTMLInputElement, value: number) => {
   slider.dispatchEvent(new Event('input'));
 };
 
+describe('playingTime', () => {
+  it('gives small gardens time and keeps large ones short', () => {
+    expect(playingTime(10)).toBe(12_000);
+    expect(playingTime(570)).toBe(28_500);
+    expect(playingTime(5000)).toBe(40_000);
+  });
+});
+
 describe('createTimelineBar', () => {
+  it('starts from bare soil', () => {
+    const { slider, text } = setUp(10);
+    slideTo(slider, 0);
+    expect(text()).toContain('Bare soil');
+  });
+
   it('starts with the garden as it is now', () => {
     const { shown, slider, text } = setUp(10);
     expect(shown).toEqual([undefined]);
@@ -73,18 +87,19 @@ describe('createTimelineBar', () => {
     slideTo(slider, 400);
     const moment = shown.at(-1) ?? Number.NaN;
     expect(moment).toBeLessThan(timeline.end);
-    const left = dates.filter((date) => timeline.growth(date, moment) > 0);
+    expect(timeline.countAt(moment)).toBe(4);
+    const left = dates.filter((date) => timeline.grown(date, moment));
     expect(left).toEqual(dates.filter((date) => date <= moment));
     expect(slider.getAttribute('aria-valuetext')).toMatch(` ${left.length} of 10 grown`);
   });
 
-  it.each([10, 5000])('plays %i pieces of work from the first to now in the same time', (count) => {
+  it.each([10, 5000])('plays %i pieces of work from the first to now', (count) => {
     const { shown, time, play } = setUp(count);
     play.click();
     expect(play.textContent).toContain('Pause');
-    time.pass(PLAYING_TIME / 2);
+    time.pass(playingTime(count) / 2);
     const middle = shown.at(-1) ?? Number.NaN;
-    time.pass(PLAYING_TIME);
+    time.pass(playingTime(count));
     expect(time.running()).toBe(false);
     expect(shown.at(-1)).toBeUndefined();
     expect(play.textContent).toContain('Play');

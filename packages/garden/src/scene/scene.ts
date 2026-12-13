@@ -11,18 +11,20 @@ import {
 } from 'three';
 import { createView } from './camera.ts';
 import { createFireflies } from './fireflies.ts';
+import { birthsOf } from './floor/births.ts';
 import { createFloor } from './floor/floor.ts';
 import { heightOf } from './floor/planting.ts';
 import { Change } from './focus.ts';
 import { GardenState } from './garden-state.ts';
 import { createGlow } from './glow.ts';
 import { addLight } from './light.ts';
-import { growIsland } from './mushrooms/grow.ts';
+import { growIsland, type Mushroom } from './mushrooms/grow.ts';
 import { createMushrooms } from './mushrooms/mushrooms.ts';
 import { watchPointer } from './pointer.ts';
 import { release } from './release.ts';
 import { skinUniforms } from './skin.ts';
 import { createSky } from './sky.ts';
+import { Springs } from './springs.ts';
 import { createThreads } from './threads.ts';
 import type { Timeline } from './timeline.ts';
 
@@ -129,7 +131,12 @@ export function createScene(
   // Choosing a mushroom shows its family: the threads between them light up,
   // and other work on the same islands steps back. The garden can also be
   // shown as it was at any moment of its story.
-  const state = new GardenState(work, calm);
+  const state = new GardenState(work, islands.flatMap(birthsOf));
+  // Mushrooms and ground pop up on springs while the timeline plays.
+  const mushroomSprings = new Springs(mushrooms.length);
+  const numberOf = new Map(mushrooms.map((mushroom, i) => [mushroom.eventId, i]));
+  const cellSprings = new Springs(islands.reduce((sum, { land }) => sum + land.length, 0));
+  let stepped = 0;
   const change = new Change(calm);
   let resizing = false;
   let growing = false;
@@ -141,6 +148,8 @@ export function createScene(
     resizing = true;
     redraw();
   };
+  const grownOf = (mushroom: Mushroom) =>
+    mushroomSprings.values[numberOf.get(mushroom.eventId) ?? -1] ?? 1;
   const choose = (id: string | undefined) => {
     const changed = state.choose(id);
     if (changed.chosen) onChoose(state.chosen);
@@ -193,23 +202,31 @@ export function createScene(
     if (view.update()) redraw();
     if (resizing || growing) {
       const done = change.progress(now);
+      if (growing) {
+        const seconds = (now - stepped) / 1000;
+        const mushroomsMove = mushroomSprings.step(
+          (i) => state.growthOf(mushrooms[i]?.eventId ?? ''),
+          seconds,
+          calm,
+        );
+        const groundMoves = cellSprings.step((i) => state.cellGrowth(i), seconds, calm);
+        floor.grow((cell) => cellSprings.values[cell] ?? 1);
+        fireflies.grow((at) => state.islandGrowth(at));
+        glow.grow((mushroom) => grownOf(mushroom));
+        threads.until(state.until);
+        growing = mushroomsMove || groundMoves;
+      }
+      stepped = now;
       bed.resize((mushroom) => {
         const goal = state.goalOf(mushroom);
         const from = before.get(mushroom.eventId) ?? 1;
         const share = from + (goal - from) * done;
         shown.set(mushroom.eventId, share);
-        return share * state.growthOf(mushroom.eventId);
+        return share * grownOf(mushroom);
       });
-      if (growing) {
-        floor.grow((at) => state.islandGrowth(at));
-        fireflies.grow((at) => state.islandGrowth(at));
-        glow.grow((mushroom) => state.growthOf(mushroom.eventId));
-        threads.until(state.until);
-        growing = false;
-      }
       renderer.shadowMap.needsUpdate = true;
       resizing = done < 1;
-      if (resizing) redraw();
+      if (resizing || growing) redraw();
     }
     if (nightNow !== nightTo) {
       blend(nightFrom + (nightTo - nightFrom) * dusk.progress(now));

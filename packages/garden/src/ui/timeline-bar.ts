@@ -1,8 +1,12 @@
 import type { Timeline } from '../scene/timeline.ts';
 import { day } from './describe.ts';
 
-/** A whole story plays in this many milliseconds, ten pieces of work or 5,000. */
-export const PLAYING_TIME = 16_000;
+/**
+ * How many milliseconds a story plays: a twentieth of a second for each piece
+ * of work, but never shorter than 12 seconds nor longer than 40.
+ */
+export const playingTime = (total: number): number =>
+  Math.min(40_000, Math.max(12_000, total * 50));
 /** The slider has this many steps, so the arrow keys move it a little. */
 const STEPS = 1000;
 
@@ -50,9 +54,9 @@ export function createTimelineBar(
   let last = 0;
   const set = (next: number) => {
     share = Math.min(1, Math.max(0, next));
-    const moment = timeline.start + (timeline.end - timeline.start) * share;
+    const moment = timeline.momentAt(share);
     slider.value = String(Math.round(share * STEPS));
-    date.textContent = day(new Date(Math.min(moment, timeline.last)).toISOString());
+    date.textContent = moment < timeline.start ? 'Bare soil' : day(new Date(moment).toISOString());
     count.textContent = `${timeline.countAt(moment).toLocaleString('en')} of ${timeline.total.toLocaleString('en')}`;
     slider.setAttribute('aria-valuetext', `${date.textContent}, ${count.textContent} grown`);
     show(share >= 1 ? undefined : moment);
@@ -67,7 +71,7 @@ export function createTimelineBar(
   };
   const step = () => {
     const now = clock.now();
-    set(share + (now - last) / PLAYING_TIME);
+    set(share + (now - last) / playingTime(timeline.total));
     last = now;
     if (share >= 1) stop();
     else frame = clock.frame(step);

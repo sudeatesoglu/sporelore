@@ -101,10 +101,10 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     );
     // While the timeline moves forward, each piece of work that grows sounds.
     const between = grownBetween(garden.islands);
-    let last = scene.timeline.end;
+    let last = Number.POSITIVE_INFINITY;
     const time = createTimelineBar(page, scene.timeline, (moment) => {
       scene?.showUntil(moment);
-      const now = moment ?? scene?.timeline.end ?? last;
+      const now = moment ?? Number.POSITIVE_INFINITY;
       sound.grow(between(last, now));
       last = now;
     });
