@@ -1,5 +1,5 @@
 import { OrthographicCamera, Vector3 } from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { MapControls } from 'three/addons/controls/MapControls.js';
 import { Change } from './focus.ts';
 import { type Disc, frameOf } from './frame.ts';
 
@@ -20,6 +20,8 @@ export type View = {
   pixel(): number;
   /** Slides the picture by this many pixels, slowly unless motion is reduced. */
   slide(right: number, down: number): void;
+  /** Flies to a point of the garden and comes this many times closer. */
+  goTo(point: Vector3, closer: number): void;
   dispose(): void;
 };
 
@@ -31,7 +33,11 @@ export function createView(
   onMove: () => void,
 ): View {
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, DISTANCE * 2);
-  const controls = new OrbitControls(camera, canvas);
+  // Like a map: dragging moves the garden, the right button (or Ctrl, Shift or
+  // Cmd with dragging) turns it, and two fingers zoom and turn.
+  const controls = new MapControls(camera, canvas);
+  controls.listenToKeyEvents(canvas);
+  controls.keyPanSpeed = 40;
   controls.enableDamping = !calm;
   controls.dampingFactor = 0.08;
   // Never from straight above and never from below the islands.
@@ -55,14 +61,24 @@ export function createView(
   const way = new Vector3();
   let gone = 1;
   const step = new Vector3();
+  let [zoomFrom, zoomTo] = [1, 1];
   const slideOn = (): boolean => {
     if (gone >= 1) return false;
     const done = sliding.progress(now());
     step.copy(way).multiplyScalar(done - gone);
     controls.target.add(step);
     camera.position.add(step);
+    if (zoomFrom !== zoomTo) {
+      camera.zoom = zoomFrom + (zoomTo - zoomFrom) * done;
+      camera.updateProjectionMatrix();
+    }
     gone = done;
     return true;
+  };
+  const begin = () => {
+    gone = 0;
+    sliding.begin(now());
+    onMove();
   };
 
   return {
@@ -98,9 +114,15 @@ export function createView(
         .copy(across)
         .multiplyScalar(-right * pixel)
         .addScaledVector(up, down * pixel);
-      gone = 0;
-      sliding.begin(now());
-      onMove();
+      zoomFrom = zoomTo = camera.zoom;
+      begin();
+    },
+    goTo(point, closer) {
+      touched = true;
+      way.copy(point).sub(controls.target);
+      zoomFrom = camera.zoom;
+      zoomTo = Math.min(controls.maxZoom, Math.max(controls.minZoom, camera.zoom * closer));
+      begin();
     },
     dispose() {
       controls.removeEventListener('start', start);

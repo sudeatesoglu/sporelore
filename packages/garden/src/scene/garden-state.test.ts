@@ -1,7 +1,7 @@
 import type { GardenEvent, Island } from '@sporelore/core';
 import { Color } from 'three';
 import { describe, expect, it } from 'vitest';
-import { ASIDE } from './focus.ts';
+import { ASIDE, OTHER_KIND } from './focus.ts';
 import { GardenState } from './garden-state.ts';
 import type { Mushroom } from './mushrooms/grow.ts';
 
@@ -62,7 +62,7 @@ describe('GardenState', () => {
     expect(state.highlight('commit')).toBe(true);
     expect(state.highlight('commit')).toBe(false);
     expect(state.goalOf(mushroom('late'))).toBe(1);
-    expect(state.goalOf(mushroom('pull'))).toBe(ASIDE);
+    expect(state.goalOf(mushroom('pull'))).toBe(OTHER_KIND);
   });
 
   it('shows only what was done by a moment, ground included', () => {
