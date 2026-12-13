@@ -16,7 +16,12 @@ export type Clock = {
   cancel(frame: number): void;
 };
 
-export type TimelineBar = { readonly element: HTMLElement; dispose(): void };
+export type TimelineBar = {
+  readonly element: HTMLElement;
+  /** Plays the whole story from bare soil, as if Play were pressed. */
+  playFromStart(): void;
+  dispose(): void;
+};
 
 /**
  * Plays the growth of the garden, or shows it at any moment with a slider.
@@ -77,6 +82,11 @@ export function createTimelineBar(
     else frame = clock.frame(step);
   };
 
+  const start = () => {
+    last = clock.now();
+    label(true);
+    frame = clock.frame(step);
+  };
   play.addEventListener('click', () => {
     if (frame) {
       stop();
@@ -84,9 +94,7 @@ export function createTimelineBar(
     }
     // At the end it starts again from the first piece of work.
     if (share >= 1) set(0);
-    last = clock.now();
-    label(true);
-    frame = clock.frame(step);
+    start();
   });
   slider.addEventListener('input', () => {
     stop();
@@ -95,7 +103,15 @@ export function createTimelineBar(
 
   label(false);
   set(1);
-  return { element: bar, dispose: stop };
+  return {
+    element: bar,
+    playFromStart() {
+      stop();
+      set(0);
+      start();
+    },
+    dispose: stop,
+  };
 }
 
 function browserClock(page: Document): Clock {

@@ -1,4 +1,5 @@
 import { type GardenData, GardenDataError, placeGarden, readGardenData } from '@sporelore/core';
+import { growOnFirstVisit } from './first-visit.ts';
 import { type Mood, watchMood } from './mood.ts';
 import { grownBetween } from './music/grown.ts';
 import { createMusic, type Music } from './music/music.ts';
@@ -42,7 +43,8 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     scene?.setNight(now === 'night');
     music?.setNight(now === 'night');
   };
-  const mood = watchMood(page.defaultView ?? globalThis.window, show);
+  const view = page.defaultView ?? globalThis.window;
+  const mood = watchMood(view, show);
   show(mood.mood);
   let stopTime = () => {};
   const unmount = () => {
@@ -109,6 +111,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
       last = now;
     });
     stopTime = time.dispose;
+    growOnFirstVisit(view, garden.owner.link, scene, time);
     const canvas = frame.querySelector('canvas');
     frame.append(styles, tools, time.element, key.element, card.element);
     if (canvas) frame.append(createHint(page, canvas));

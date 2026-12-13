@@ -257,6 +257,16 @@ describe('createMusic', () => {
     }
   });
 
+  it('can be taken away before it ever played, without making a sound', () => {
+    const { music, made, looking } = setUp();
+    music.setNight(true);
+    hidden(true);
+    hidden(false);
+    music.dispose();
+    expect(made()).toBe(0);
+    expect(looking()).toBe(false);
+  });
+
   it('closes its sound when it is taken away', () => {
     const { music, calls, looking } = setUp();
     music.toggle();

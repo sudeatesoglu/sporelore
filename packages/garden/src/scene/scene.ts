@@ -51,8 +51,12 @@ export type GardenScene = {
   setNight(night: boolean): void;
   /** When the work of this garden was done. */
   readonly timeline: Timeline;
-  /** Shows the garden as it was at a moment. Nothing given: as it is now. */
-  showUntil(moment: number | undefined): void;
+  /**
+   * Shows the garden as it was at a moment, or as it is now when nothing is
+   * given. With `jump`,
+   * everything is at once as big as it should be, without springing there.
+   */
+  showUntil(moment: number | undefined, jump?: boolean): void;
   /** Takes the garden off the page and gives its memory back. */
   dispose(): void;
 };
@@ -137,6 +141,7 @@ export function createScene(
   const numberOf = new Map(mushrooms.map((mushroom, i) => [mushroom.eventId, i]));
   const cellSprings = new Springs(islands.reduce((sum, { land }) => sum + land.length, 0));
   let stepped = 0;
+  let jump = false;
   const change = new Change(calm);
   let resizing = false;
   let growing = false;
@@ -207,9 +212,10 @@ export function createScene(
         const mushroomsMove = mushroomSprings.step(
           (i) => state.growthOf(mushrooms[i]?.eventId ?? ''),
           seconds,
-          calm,
+          calm || jump,
         );
-        const groundMoves = cellSprings.step((i) => state.cellGrowth(i), seconds, calm);
+        const groundMoves = cellSprings.step((i) => state.cellGrowth(i), seconds, calm || jump);
+        jump = false;
         floor.grow((cell) => cellSprings.values[cell] ?? 1);
         fireflies.grow((at) => state.islandGrowth(at));
         glow.grow((mushroom) => grownOf(mushroom));
@@ -279,8 +285,9 @@ export function createScene(
   const spot = new Vector3();
   return {
     timeline: state.timeline,
-    showUntil(moment) {
+    showUntil(moment, now = false) {
       if (!state.showUntil(moment)) return;
+      jump ||= now;
       growing = true;
       if (state.chosen !== undefined && !state.canChoose(state.chosen)) choose(undefined);
       redraw();
