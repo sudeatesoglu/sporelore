@@ -43,12 +43,16 @@ describe('mountGarden', () => {
     expect(host.innerHTML).toBe(before);
   });
 
-  it('says what has grown when it cannot be drawn', () => {
+  it('shows all the work as a list when it cannot be drawn', () => {
     mountGarden(host, garden('Octo', ['one', 'two']));
-    expect(host.textContent).toBe(
-      'Octo: 2 mushrooms on 1 island. This browser cannot draw it in 3D.',
+    expect(host.querySelector('p')?.textContent).toBe(
+      'Octo: 2 mushrooms on 1 island. This browser cannot draw it in 3D, so here is all of it as a list.',
     );
     expect(host.querySelector('canvas')).toBeNull();
+    const list = host.querySelector<HTMLElement>('.sl-list');
+    expect(list?.hidden).toBe(false);
+    expect(list?.querySelector('summary')?.textContent).toBe('hello2');
+    expect(host.querySelector('style')?.textContent).toContain('.sl-list');
   });
 
   it('is calm about an empty garden', () => {
@@ -73,7 +77,7 @@ describe('mountGarden', () => {
     const name = '<img src=x onerror=alert(1)>';
     mountGarden(host, garden(name, ['one']));
     expect(host.querySelector('img')).toBeNull();
-    expect(host.textContent).toContain(name);
+    expect(host.querySelector('p')?.textContent).toContain(name);
   });
 
   it('shows text from other people as text in an error too', () => {

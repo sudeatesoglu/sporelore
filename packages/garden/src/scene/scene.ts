@@ -47,6 +47,8 @@ export type GardenScene = {
   whereIs(eventId: string): { x: number; y: number } | undefined;
   /** Slides the picture by this many pixels. */
   slide(right: number, down: number): void;
+  /** Moves the picture so that this piece of work is in the middle. */
+  flyTo(eventId: string): void;
   /** Turns day into night or back, slowly unless motion is reduced. */
   setNight(night: boolean): void;
   /** When the work of this garden was done. */
@@ -309,6 +311,10 @@ export function createScene(
       };
     },
     slide: (right, down) => view.slide(right, down),
+    flyTo(eventId) {
+      const mushroom = places.get(eventId);
+      if (mushroom) view.goTo(new Vector3(mushroom.x, mushroom.y, mushroom.z), 1);
+    },
     setNight(on) {
       [nightFrom, nightTo] = [nightNow, on ? 1 : 0];
       dusk.begin(browser.performance.now());

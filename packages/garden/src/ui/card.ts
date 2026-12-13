@@ -16,6 +16,9 @@ export function createCard(page: Document, choose: (eventId: string | undefined)
   card.className = 'sl-panel sl-card';
   card.setAttribute('aria-label', 'Chosen work');
   card.hidden = true;
+  card.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') choose(undefined);
+  });
 
   const make = <Tag extends keyof HTMLElementTagNameMap>(
     tag: Tag,

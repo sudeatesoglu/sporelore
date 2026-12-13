@@ -4,7 +4,10 @@ import { createCard } from './card.ts';
 import { describeEvent } from './describe.ts';
 import { slideOutOf } from './layout.ts';
 
-type Garden = Pick<GardenScene, 'choose' | 'whereIs' | 'slide'>;
+/** Milliseconds the picture takes to fly to a piece of work, and a little more. */
+const FLIGHT = 600;
+
+type Garden = Pick<GardenScene, 'choose' | 'whereIs' | 'slide' | 'flyTo'>;
 
 /**
  * Connects the card with the garden: a choice in the garden opens the card,
@@ -15,11 +18,23 @@ export function connectCard(
   frame: HTMLElement,
   islands: readonly Island[],
   garden: () => Garden | undefined,
-): { readonly element: HTMLElement; show(eventId: string | undefined): void } {
+): {
+  readonly element: HTMLElement;
+  /** Shows the card for a choice made in the garden, or hides it. */
+  show(eventId: string | undefined): void;
+  /**
+   * Chooses a piece of work from outside the garden, such as the list: the
+   * picture flies to it and the focus moves into the card. When the card is
+   * closed, the focus goes back where it was, or to `returnTo` if given.
+   */
+  open(eventId: string, returnTo?: HTMLElement): void;
+} {
   const page = frame.ownerDocument;
   // Following a relation on the card moves the focus along with it, so a
   // keyboard stays where the reading goes on.
   let following = false;
+  let shown: string | undefined;
+  let cameFrom: HTMLElement | undefined;
   const card = createCard(page, (eventId) => {
     following = eventId !== undefined;
     garden()?.choose(eventId);
@@ -42,16 +57,39 @@ export function connectCard(
     if (move.x !== 0 || move.y !== 0) garden()?.slide(move.x, move.y);
   };
 
+  const show = (eventId: string | undefined) => {
+    const details = eventId === undefined ? undefined : describeEvent(eventId, islands);
+    if (eventId === undefined || !details) {
+      shown = undefined;
+      card.hide();
+      // Only where the focus can still go: not into a panel closed meanwhile.
+      if (cameFrom?.isConnected && !cameFrom.closest('[hidden]')) cameFrom.focus();
+      cameFrom = undefined;
+      return;
+    }
+    shown = eventId;
+    card.show(details, following);
+    page.defaultView?.requestAnimationFrame(() => clear(eventId));
+  };
+
   return {
     element: card.element,
-    show(eventId) {
-      const details = eventId === undefined ? undefined : describeEvent(eventId, islands);
-      if (eventId === undefined || !details) {
-        card.hide();
-        return;
-      }
-      card.show(details, following);
-      page.defaultView?.requestAnimationFrame(() => clear(eventId));
+    show,
+    open(eventId, returnTo) {
+      // Whatever has the focus on a page can take it back.
+      cameFrom = returnTo ?? (page.activeElement as HTMLElement | null) ?? undefined;
+      const before = shown;
+      following = true;
+      garden()?.flyTo(eventId);
+      garden()?.choose(eventId);
+      // The garden says nothing when the work was chosen already.
+      if (before === eventId) show(eventId);
+      following = false;
+      // Once the picture has flown there, the work is slid out from behind
+      // the card, which on a narrow page covers the middle.
+      page.defaultView?.setTimeout(() => {
+        if (shown === eventId) clear(eventId);
+      }, FLIGHT);
     },
   };
 }

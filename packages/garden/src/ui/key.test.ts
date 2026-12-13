@@ -48,6 +48,26 @@ function setUp(
 }
 
 describe('createKey', () => {
+  it('closes on Escape and gives the focus back to its button', () => {
+    const key = createKey(
+      document,
+      ISLANDS,
+      () => {},
+      () => new Map(),
+    );
+    document.body.replaceChildren(key.button, key.element);
+    key.button.click();
+    expect(document.activeElement?.className).toBe('sl-kind');
+    key.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(key.element.hidden).toBe(false);
+    key.element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(key.element.hidden).toBe(true);
+    expect(document.activeElement).toBe(key.button);
+    key.button.click();
+    key.close();
+    expect(key.button.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('opens and closes, and says so', () => {
     const { key } = setUp();
     expect(key.element.hidden).toBe(true);
