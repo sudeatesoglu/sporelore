@@ -1,5 +1,8 @@
 import { type GardenData, GardenDataError, placeGarden, readGardenData } from '@sporelore/core';
 import { type Mood, watchMood } from './mood.ts';
+import { grownBetween } from './music/grown.ts';
+import { createMusic, type Music } from './music/music.ts';
+import { webAudioSynth } from './music/synth.ts';
 import { drawPortraits } from './scene/portraits.ts';
 import { createScene, type GardenScene } from './scene/scene.ts';
 import { connectCard } from './ui/choices.ts';
@@ -7,6 +10,7 @@ import { PAGE, PANEL } from './ui/colours.ts';
 import { createHint } from './ui/hint.ts';
 import { createKey } from './ui/key.ts';
 import { createMoodButton } from './ui/mood-button.ts';
+import { createSoundButton } from './ui/sound-button.ts';
 import { STYLES } from './ui/styles.ts';
 import { createTimelineBar } from './ui/timeline-bar.ts';
 
@@ -26,6 +30,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
   host.append(frame);
 
   let scene: GardenScene | undefined;
+  let music: Music | undefined;
   const button = createMoodButton(page, () => mood.toggle());
   const show = (now: Mood) => {
     frame.dataset['mood'] = now;
@@ -35,12 +40,14 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     frame.style.setProperty('--sl-back', PANEL[now].background);
     button.show(now);
     scene?.setNight(now === 'night');
+    music?.setNight(now === 'night');
   };
   const mood = watchMood(page.defaultView ?? globalThis.window, show);
   show(mood.mood);
   let stopTime = () => {};
   const unmount = () => {
     stopTime();
+    music?.dispose();
     mood.dispose();
     scene?.dispose();
     frame.remove();
@@ -79,8 +86,28 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     styles.textContent = STYLES;
     const tools = page.createElement('div');
     tools.className = 'sl-tools';
-    tools.append(key.button, button.button);
-    const time = createTimelineBar(page, scene.timeline, (moment) => scene?.showUntil(moment));
+    // The music needs its own context, made on the first click: browsers let
+    // no page make sound before the visitor asks for it.
+    const sound = createMusic(page, () => webAudioSynth(new AudioContext()));
+    sound.setNight(mood.mood === 'night');
+    music = sound;
+    tools.append(
+      createSoundButton(page, () => {
+        sound.toggle();
+        return sound.on;
+      }),
+      key.button,
+      button.button,
+    );
+    // While the timeline moves forward, each piece of work that grows sounds.
+    const between = grownBetween(garden.islands);
+    let last = scene.timeline.end;
+    const time = createTimelineBar(page, scene.timeline, (moment) => {
+      scene?.showUntil(moment);
+      const now = moment ?? scene?.timeline.end ?? last;
+      sound.grow(between(last, now));
+      last = now;
+    });
     stopTime = time.dispose;
     const canvas = frame.querySelector('canvas');
     frame.append(styles, tools, time.element, key.element, card.element);
