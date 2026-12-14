@@ -75,12 +75,19 @@ jobs:
       # The token GitHub gives this run is enough: only public work is read.
       # The garden belongs to whoever owns this copy, so a copy needs no
       # editing. The example garden.json is replaced only on this machine.
+      # GARDEN_WITHOUT, a repository variable, names repositories to leave
+      # out, separated by commas.
       - name: Collect the garden
         if: steps.released.outputs.built == 'true'
         env:
           GITHUB_TOKEN: ${{ github.token }}
           OWNER: ${{ github.repository_owner }}
-        run: pnpm collect "$OWNER" --out apps/web/public/garden.json
+          WITHOUT: ${{ vars.GARDEN_WITHOUT }}
+        run: |
+          set -f
+          left_out=()
+          for name in ${WITHOUT//,/ }; do left_out+=("--without=$name"); done
+          pnpm collect "$OWNER" --out apps/web/public/garden.json "${left_out[@]}"
 
       - name: Build the page
         if: steps.released.outputs.built == 'true'
