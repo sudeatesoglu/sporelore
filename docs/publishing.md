@@ -1,0 +1,36 @@
+# Publishing the garden
+
+The workflow `.github/workflows/garden.yml` collects your public work and publishes the page on GitHub Pages: once a day, and whenever you ask for it. Nothing has to run on your own computer.
+
+## Switch it on once
+
+1. **Settings → Pages → Build and deployment → Source: GitHub Actions.** Without this, the workflow collects and builds, but publishing fails.
+2. **Actions → Garden → Run workflow**, to publish the first garden now instead of tomorrow.
+
+The page appears at `https://<owner>.github.io/<repository>/`. The garden is always that of the repository's owner, so a copy needs no editing. For now the owner has to be a person: a copy that belongs to an organization cannot collect its garden yet.
+
+The page is built from the `main` branch, the released code. Work merged into `dev` appears with the next release. While `main` holds no page yet, a run only says so and publishes nothing.
+
+## What it does
+
+| Job | What it may do | Why |
+|---|---|---|
+| Collect and build | read this repository | the code of the page |
+| Publish | find what the run built, write to Pages, prove who it is | putting the page online |
+| Keep the schedule awake | switch its own workflow on | see below |
+
+The collector uses the token GitHub gives every run. It only reads public work, so you never have to create a token yourself.
+
+The garden file is published with the page and is never committed. A commit every day would show up as work and grow mushrooms by itself.
+
+A day without new work is not a problem: the run publishes the same garden again.
+
+## When the schedule stops
+
+GitHub turns a schedule off after 60 days without activity in a public repository. A copy of sporelore seldom changes, because its owner works in other repositories. That is why each scheduled run switches its own workflow on again, which resets the count without a commit.
+
+GitHub does not document that switching on resets the count. If your garden stops growing anyway, open **Actions → Garden** and press **Enable workflow**.
+
+## Changing the workflow
+
+A pull request that changes the workflow or the collector runs it without publishing: the garden is collected and built, and the result is thrown away.

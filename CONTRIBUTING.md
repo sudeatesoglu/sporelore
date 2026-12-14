@@ -43,6 +43,8 @@ The collector and the garden share one file. [`docs/garden-data.md`](docs/garden
 
 Want to add a mushroom? [`docs/species.md`](docs/species.md) shows how.
 
+Every day, `.github/workflows/garden.yml` collects the owner's garden and publishes the page. [`docs/publishing.md`](docs/publishing.md) explains it.
+
 The larger decisions, and the alternatives we turned down, are in [`docs/adr`](docs/adr/README.md).
 
 ## How a change travels
