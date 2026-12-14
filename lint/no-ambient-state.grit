@@ -1,0 +1,10 @@
+or {
+  `Date.now`,
+  `new Date()`,
+  `Math.random`,
+  `performance.now`,
+  `crypto.randomUUID`,
+  `crypto.getRandomValues`
+} as $use where {
+  register_diagnostic(span=$use, message="The core must give the same answer every time. Take the time from the event and randomness from randomFrom(seed).")
+}

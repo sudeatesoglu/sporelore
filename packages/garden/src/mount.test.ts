@@ -1,0 +1,92 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mountGarden } from './mount.ts';
+
+const garden = (ownerName: string, titles: string[]) =>
+  JSON.stringify({
+    version: 1,
+    collectedAt: '2026-05-02T00:00:00Z',
+    owner: { name: ownerName, link: 'https://github.com/octocat' },
+    islands: [
+      {
+        id: 'island',
+        name: 'hello',
+        date: '2026-04-01T00:00:00Z',
+        link: 'https://github.com/octocat/hello',
+        events: titles.map((title, i) => ({
+          id: `event-${i}`,
+          kind: 'commit',
+          title,
+          date: '2026-05-01T09:30:00Z',
+          link: 'https://github.com/octocat/hello',
+        })),
+      },
+    ],
+  });
+
+// The page in these tests cannot draw in 3D, like a browser where it is switched
+// off. So they cover everything a visitor can read.
+describe('mountGarden', () => {
+  let host: HTMLElement;
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    host = document.createElement('div');
+  });
+
+  it('leaves the page as it found it', () => {
+    host.innerHTML = '<span>mine</span>';
+    const before = host.innerHTML;
+    const unmount = mountGarden(host, garden('Octo', ['one']));
+    expect(host.innerHTML).not.toBe(before);
+    unmount();
+    expect(host.innerHTML).toBe(before);
+  });
+
+  it('shows all the work as a list when it cannot be drawn', () => {
+    mountGarden(host, garden('Octo', ['one', 'two']));
+    expect(host.querySelector('p')?.textContent).toBe(
+      'Octo: 2 mushrooms on 1 island. This browser cannot draw it in 3D, so here is all of it as a list.',
+    );
+    expect(host.querySelector('canvas')).toBeNull();
+    const list = host.querySelector<HTMLElement>('.sl-list');
+    expect(list?.hidden).toBe(false);
+    expect(list?.querySelector('summary')?.textContent).toBe('hello2');
+    expect(host.querySelector('style')?.textContent).toContain('.sl-list');
+  });
+
+  it('is calm about an empty garden', () => {
+    mountGarden(host, JSON.stringify({ ...JSON.parse(garden('Octo', [])), islands: [] }));
+    expect(host.textContent).toBe('Nothing has grown here yet.');
+    expect(host.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('uses the mood the visitor chose last time', () => {
+    localStorage.setItem('sporelore mood', 'night');
+    mountGarden(host, garden('Octo', ['one']));
+    expect(host.querySelector<HTMLElement>('[data-mood]')?.dataset['mood']).toBe('night');
+    localStorage.clear();
+  });
+
+  it('explains a newer file instead of staying blank', () => {
+    mountGarden(host, '{"version": 2}');
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('Update sporelore');
+  });
+
+  it('shows text from other people as text', () => {
+    const name = '<img src=x onerror=alert(1)>';
+    mountGarden(host, garden(name, ['one']));
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('p')?.textContent).toContain(name);
+  });
+
+  it('shows text from other people as text in an error too', () => {
+    const id = '<img src=x onerror=alert(1)>';
+    mountGarden(
+      host,
+      garden('Octo', ['one']).replace('"event-0"', JSON.stringify(id)).replace('commit', 'tree'),
+    );
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.querySelector('[role=alert]')?.textContent).toContain(id);
+  });
+});

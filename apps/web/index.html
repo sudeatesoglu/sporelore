@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sporelore</title>
+    <meta name="description" content="The story growing under your code, as a 3D mushroom garden." />
+    <style>
+      body {
+        margin: 0;
+        background: #b4cbbf;
+        color: #1d2f27;
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      #garden {
+        height: 100dvh;
+        overflow: hidden;
+      }
+      @media (prefers-color-scheme: dark) {
+        body {
+          background: #08171b;
+          color: #ecf3e4;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="garden"></main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

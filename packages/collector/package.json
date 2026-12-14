@@ -1,0 +1,20 @@
+{
+  "name": "@sporelore/collector",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads public activity from a source such as GitHub and writes garden data.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@sporelore/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4"
+  }
+}
