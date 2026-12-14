@@ -9,7 +9,11 @@ The workflow `.github/workflows/garden.yml` collects your public work and publis
 
 The page appears at `https://<owner>.github.io/<repository>/`. The garden is always that of the repository's owner, so a copy needs no editing. For now the owner has to be a person: a copy that belongs to an organization cannot collect its garden yet.
 
-The page is built from the `main` branch, the released code. Work merged into `dev` appears with the next release. While `main` holds no page yet, a run only says so and publishes nothing.
+The page is built from the `main` branch. In sporelore itself that is the released code: work merged into `dev` appears with the next release, and while `main` holds no page yet, a run only says so and publishes nothing.
+
+## Leaving repositories out
+
+Add a repository variable called `GARDEN_WITHOUT` (**Settings → Secrets and variables → Actions → Variables**). Its value is the names of the repositories to leave out, separated by commas: `dotfiles,homework`. A name that matches none of your public repositories is written in the run's log and otherwise ignored. The logs of a public repository can be read by anyone, so list only public repositories there.
 
 ## What it does
 
