@@ -4,11 +4,11 @@ import { Change } from './focus.ts';
 import { type Disc, frameOf } from './frame.ts';
 
 /** The first look: from a corner and from above, as in an isometric drawing. */
-const TOWARDS = new Vector3(1, 0.82, 1).normalize();
+export const TOWARDS = new Vector3(1, 0.82, 1).normalize();
 /** Without perspective the distance changes nothing, it only has to be outside. */
-const DISTANCE = 300;
+export const DISTANCE = 300;
 /** Half the height of the closest view, in units of the garden. */
-const CLOSEST = 1.6;
+export const CLOSEST = 1.6;
 
 export type View = {
   readonly camera: OrthographicCamera;

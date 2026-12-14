@@ -1,5 +1,6 @@
-import { Box3, Color, type InstancedMesh, Matrix4, Quaternion, Raycaster, Vector3 } from 'three';
+import { Box3, Color, Matrix4, Quaternion, Raycaster, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { drawn, everywhere } from '../sight.fixture.ts';
 import type { Surface } from '../skin.ts';
 import { skinUniforms } from '../skin.ts';
 import type { Look } from './look.ts';
@@ -9,7 +10,7 @@ import { createMushrooms } from './mushrooms.ts';
 const looks = Object.entries(LOOKS) as [LookId, Look][];
 
 describe.each(looks)('%s', (id, look) => {
-  const parts = look.build();
+  const parts = look.build(1);
 
   it('has usable numbers for every corner', () => {
     for (const { shape } of parts) {
@@ -46,7 +47,7 @@ describe.each(looks)('%s', (id, look) => {
 describe('the looks together', () => {
   it('use each name for one surface only', () => {
     const known = new Map<string, Surface>();
-    for (const { surface } of looks.flatMap(([, look]) => look.build())) {
+    for (const { surface } of looks.flatMap(([, look]) => look.build(1))) {
       expect(surface).toEqual(known.get(surface.name) ?? surface);
       known.set(surface.name, surface);
     }
@@ -86,8 +87,9 @@ describe('a bed of mushrooms', () => {
   it('shrinks mushrooms towards their foot', () => {
     const bed = createMushrooms(two, skinUniforms());
     bed.resize(({ eventId }) => (eventId === 'left' ? 0.4 : 1));
+    bed.show(everywhere(), 0);
     const scale = new Vector3();
-    const [cap] = bed.group.children as InstancedMesh[];
+    const [cap] = drawn(bed.group);
     cap?.getMatrixAt(0, new Matrix4()).decompose(new Vector3(), new Quaternion(), scale);
     expect(scale.y).toBeCloseTo(0.4);
     // The column for picking shrinks with it.

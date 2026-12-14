@@ -1,4 +1,5 @@
 import { SphereGeometry } from 'three';
+import { cuts } from '../detail.ts';
 import { bend, markParts } from '../geometry.ts';
 import { glsl } from '../skin.ts';
 import type { Look } from './look.ts';
@@ -9,8 +10,11 @@ import type { Look } from './look.ts';
  */
 export const button: Look = {
   colours: [],
-  build() {
-    const egg = markParts(new SphereGeometry(1, 30, 20), (x, y, z) => [x, (y + 1) / 2, z]);
+  build(detail) {
+    const egg = markParts(
+      new SphereGeometry(1, cuts(30, detail, 8), cuts(20, detail, 5)),
+      (x, y, z) => [x, (y + 1) / 2, z],
+    );
     bend(egg, (corner) => {
       const up = (corner.y + 1) / 2;
       const wide = 0.22 * (1 + 0.12 * (1 - up));

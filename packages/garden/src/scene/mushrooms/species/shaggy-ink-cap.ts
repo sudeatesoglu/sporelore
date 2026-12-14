@@ -7,7 +7,7 @@ import { STEM } from '../surfaces.ts';
 /** A tall white egg with curled scales. Its rim is already turning into ink. */
 export const shaggyInkCap: Look = {
   colours: ['#f3ece0', '#ece2d2'],
-  build() {
+  build(detail) {
     const [rim, height] = [0.42, 0.71];
     const egg = turned(
       [
@@ -21,6 +21,8 @@ export const shaggyInkCap: Look = {
       ],
       14,
       30,
+      detail,
+      8,
     );
     return [
       {
@@ -47,7 +49,7 @@ export const shaggyInkCap: Look = {
         },
       },
       {
-        shape: stem({ bottom: 0.075, top: 0.065, height: 0.6, foot: 1.3, curve: 0.02 }),
+        shape: stem({ bottom: 0.075, top: 0.065, height: 0.6, foot: 1.3, curve: 0.02 }, { detail }),
         surface: STEM,
         colour: '#f2ebdd',
       },

@@ -6,15 +6,32 @@ import {
   Float32BufferAttribute,
   IcosahedronGeometry,
 } from 'three';
+import { cuts, type Detail } from '../detail.ts';
 import { bend, markParts } from '../geometry.ts';
 
-/** The moss on top of a cell. Its upper side lies at height 0. */
-export const mossShape = (): BufferGeometry =>
-  markParts(new BoxGeometry(1, 0.28, 1).translate(0, -0.14, 0));
+/** The sides of a box, in the order three.js makes them. */
+const SIDES = ['east', 'west', 'top', 'bottom', 'south', 'north'] as const;
 
-/** The soil below it, one unit deep. Each cell stretches it to its own depth. */
-export const soilShape = (): BufferGeometry =>
-  markParts(new BoxGeometry(1, 1, 1).translate(0, -0.5, 0));
+/** A box without the sides that nobody can see: there are thousands of them. */
+function box(height: number, hidden: readonly (typeof SIDES)[number][]): BufferGeometry {
+  const shape = new BoxGeometry(1, height, 1).translate(0, -height / 2, 0);
+  const corners = shape.getIndex()?.array ?? [];
+  // Each side is two triangles, six corners.
+  shape.setIndex(
+    SIDES.flatMap((side, i) => (hidden.includes(side) ? [] : [...corners.slice(i * 6, i * 6 + 6)])),
+  );
+  shape.clearGroups();
+  return markParts(shape);
+}
+
+/** The moss on top of a cell. Its upper side lies at height 0. Soil hides its bottom. */
+export const mossShape = (): BufferGeometry => box(0.28, ['bottom']);
+
+/**
+ * The soil below it, one unit deep. Each cell stretches it to its own depth.
+ * Moss lies on top of it, and the camera never looks from below.
+ */
+export const soilShape = (): BufferGeometry => box(1, ['top', 'bottom']);
 
 /** Collects triangles, with the height of each corner for the skin. */
 class Leaves {
@@ -43,13 +60,16 @@ class Leaves {
   }
 }
 
-/** A tuft of nine bent blades. */
-export function grassShape(): BufferGeometry {
+/** A tuft of nine bent blades, or fewer with less detail. */
+export function grassShape(detail: Detail = 1): BufferGeometry {
   const random = randomFrom('grass');
   const leaves = new Leaves();
-  for (let blade = 0; blade < 9; blade++) {
+  const blades = cuts(9, detail);
+  // Fewer blades are wider, so that the tuft stays as green.
+  const thick = 9 / blades;
+  for (let blade = 0; blade < blades; blade++) {
     const angle = random() * 2 * Math.PI;
-    const width = 0.014 + random() * 0.01;
+    const width = (0.014 + random() * 0.01) * thick;
     const height = 0.16 + random() * 0.24;
     const lean = 0.06 + random() * 0.13;
     const [x, z] = [(random() - 0.5) * 0.2, (random() - 0.5) * 0.2];
@@ -80,7 +100,7 @@ export function grassShape(): BufferGeometry {
 }
 
 /** Seven fronds around a middle, each with leaflets on both sides. */
-export function fernShape(): BufferGeometry {
+export function fernShape(detail: Detail = 1): BufferGeometry {
   const random = randomFrom('fern');
   const leaves = new Leaves();
   for (let frond = 0; frond < 7; frond++) {
@@ -89,16 +109,19 @@ export function fernShape(): BufferGeometry {
     const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
     const put = (out: number, up: number, aside: number) =>
       leaves.corner(cos * out - sin * aside, up, sin * out + cos * aside, up * 2);
-    for (let i = 1; i < 12; i++) {
-      const along = i / 12;
+    const leaflets = cuts(12, detail);
+    // Fewer leaflets are longer, so that the frond has no gaps.
+    const long = 12 / leaflets;
+    for (let i = 1; i < leaflets; i++) {
+      const along = i / leaflets;
       const out = along * length * 0.8;
       const up = Math.sin(along * 2.2) * 0.33 * length;
       const width =
         0.3 * length * Math.sin(Math.min(1, along * 1.15 + 0.12) * Math.PI * 0.93) + 0.01;
       for (const side of [1, -1]) {
         put(out, up, 0);
-        put(out + 0.045, up, 0);
-        put(out + 0.06, up - 0.025, side * width);
+        put(out + 0.045 * long, up, 0);
+        put(out + 0.06 * long, up - 0.025 * long, side * width);
       }
     }
   }
@@ -106,17 +129,20 @@ export function fernShape(): BufferGeometry {
 }
 
 /** A fallen leaf, curled a little. */
-export function leafShape(): BufferGeometry {
-  const leaf = bend(new CircleGeometry(0.11, 10).rotateX(-Math.PI / 2), (corner) => {
-    corner.x *= 1.15;
-    corner.z *= 0.55;
-    corner.y += corner.x ** 2 * 1.6 + corner.z ** 2 * 4 + 0.015;
-  });
+export function leafShape(detail: Detail = 1): BufferGeometry {
+  const leaf = bend(
+    new CircleGeometry(0.11, cuts(10, detail, 4)).rotateX(-Math.PI / 2),
+    (corner) => {
+      corner.x *= 1.15;
+      corner.z *= 0.55;
+      corner.y += corner.x ** 2 * 1.6 + corner.z ** 2 * 4 + 0.015;
+    },
+  );
   return markParts(leaf, (x, _, z) => [x / 0.12, 0, z / 0.06]);
 }
 
-export function stoneShape(): BufferGeometry {
-  const stone = bend(new IcosahedronGeometry(0.2, 2), (corner) => {
+export function stoneShape(detail: Detail = 1): BufferGeometry {
+  const stone = bend(new IcosahedronGeometry(0.2, detail < 1 ? 0 : 2), (corner) => {
     const { x, y, z } = corner;
     corner.multiplyScalar(
       0.85 + 0.25 * Math.sin(x * 17 + 1) * Math.sin(z * 13) + 0.1 * Math.sin(y * 23),

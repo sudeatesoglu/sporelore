@@ -7,7 +7,7 @@ const WIDE = 0.5;
 /** A golden funnel. The folds on its outside run down into the stem. */
 export const chanterelle: Look = {
   colours: ['#e8a41f', '#f0b23a', '#db9417'],
-  build: () => [
+  build: (detail) => [
     {
       shape: markParts(
         turned(
@@ -21,6 +21,8 @@ export const chanterelle: Look = {
           ],
           12,
           44,
+          detail,
+          8,
         ),
         (x, y, z) => [x / WIDE, y, z / WIDE],
       ),
@@ -50,6 +52,8 @@ export const chanterelle: Look = {
           ],
           10,
           44,
+          detail,
+          8,
         ),
         (x, y, z) => [x / WIDE, y, z / WIDE],
       ),

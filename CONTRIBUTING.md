@@ -24,6 +24,8 @@ VITE_GARDEN=garden.local.json pnpm dev
 
 Git ignores `*.local.json`, so your garden never ends up in a commit and the example stays as it is. `pnpm collect --help` lists the options. Only public repositories are read, whatever the token can see.
 
+To see how the page copes with a busy account, make up a large garden instead: `pnpm sample 6000`, then `VITE_GARDEN=sample.local.json pnpm dev`. [`docs/performance.md`](docs/performance.md) says what a picture may cost and how that is checked.
+
 ## Where things live
 
 | Folder | What it does | What it may not know |

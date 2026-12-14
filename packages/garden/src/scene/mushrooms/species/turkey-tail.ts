@@ -10,6 +10,7 @@ import {
   TorusGeometry,
   type Vector3,
 } from 'three';
+import { cuts, type Detail } from '../../detail.ts';
 import { bend, join, markParts } from '../../geometry.ts';
 import { glsl, type Surface } from '../../skin.ts';
 import type { Look } from '../look.ts';
@@ -31,7 +32,7 @@ const knotty = ({ x, y, z }: Vector3): number => {
   return 1 + roots + Math.sin(angle * 13) * 0.025 + Math.sin(angle * 3) * 0.03;
 };
 
-function trunk(): BufferGeometry {
+function trunk(detail: Detail): BufferGeometry {
   const round = turned(
     [
       [0.86, -0.03],
@@ -43,6 +44,7 @@ function trunk(): BufferGeometry {
     ],
     12,
     60,
+    detail,
   );
   markParts(round, (x, y, z) => {
     const radius = Math.hypot(x, z) || 1;
@@ -55,8 +57,8 @@ function trunk(): BufferGeometry {
   });
 }
 
-function cutTop(): BufferGeometry {
-  const flat = new CircleGeometry(0.55, 60).rotateX(-Math.PI / 2);
+function cutTop(detail: Detail): BufferGeometry {
+  const flat = new CircleGeometry(0.55, cuts(60, detail, 8)).rotateX(-Math.PI / 2);
   return bend(
     markParts(flat, (x, _, z) => [x / 0.55, 0, z / 0.55]),
     (corner) => {
@@ -69,7 +71,7 @@ function cutTop(): BufferGeometry {
 }
 
 /** Thin half discs. The surface paints its rings by the distance in `p.x`. */
-function shelves(): BufferGeometry {
+function shelves(detail: Detail): BufferGeometry {
   const random = randomFrom('turkey tail');
   return join(
     Array.from({ length: 17 }, (_, i) => {
@@ -77,11 +79,10 @@ function shelves(): BufferGeometry {
       const angle = 1.15 + (i / 17) * 4.6 + random() * 0.2;
       const at = 0.3 + ((i * 0.37) % 1) * 1.05;
       const wide = 0.2 + random() * 0.2;
-      const half = markParts(new SphereGeometry(1, 26, 8, 0, Math.PI), (x, y, z) => [
-        Math.hypot(x, z),
-        y,
-        0,
-      ]);
+      const half = markParts(
+        new SphereGeometry(1, cuts(26, detail, 6), cuts(8, detail, 2), 0, Math.PI),
+        (x, y, z) => [Math.hypot(x, z), y, 0],
+      );
       return bend(half, (corner) => {
         const around = Math.atan2(corner.z, corner.x);
         const out = Math.hypot(corner.x, corner.z);
@@ -95,13 +96,17 @@ function shelves(): BufferGeometry {
   );
 }
 
-function door(): BufferGeometry {
+function door(detail: Detail): BufferGeometry {
   const arch = new Shape()
     .moveTo(-0.16, 0)
     .lineTo(0.16, 0)
     .lineTo(0.16, 0.34)
     .absarc(0, 0.34, 0.16, 0, Math.PI, false);
-  const planks = new ExtrudeGeometry(arch, { depth: 0.1, bevelEnabled: false, curveSegments: 10 });
+  const planks = new ExtrudeGeometry(arch, {
+    depth: 0.1,
+    bevelEnabled: false,
+    curveSegments: cuts(10, detail),
+  });
   return markParts(planks.translate(0, 0.03, 0.6));
 }
 
@@ -110,11 +115,11 @@ const WINDOWS = [
   { angle: 0.78, at: 0.66, out: 0.57 },
 ];
 
-const windowFrames = (): BufferGeometry =>
+const windowFrames = (detail: Detail): BufferGeometry =>
   join(
     WINDOWS.map(({ angle, at, out }) =>
       join([
-        new TorusGeometry(0.085, 0.02, 6, 20),
+        new TorusGeometry(0.085, 0.02, cuts(6, detail), cuts(20, detail, 6)),
         new BoxGeometry(0.17, 0.016, 0.02),
         new BoxGeometry(0.016, 0.17, 0.02),
       ])
@@ -123,18 +128,18 @@ const windowFrames = (): BufferGeometry =>
     ),
   );
 
-const pane = (radius: number): BufferGeometry =>
-  new CylinderGeometry(radius, radius, 0.03, 18).rotateX(Math.PI / 2);
+const pane = (radius: number, detail: Detail): BufferGeometry =>
+  new CylinderGeometry(radius, radius, 0.03, cuts(18, detail, 6)).rotateX(Math.PI / 2);
 
 /** Two windows and the door knob. */
-const lights = (): BufferGeometry =>
+const lights = (detail: Detail): BufferGeometry =>
   join([
     ...WINDOWS.map(({ angle, at, out }) =>
-      pane(0.08)
+      pane(0.08, detail)
         .translate(0, at, out + 0.04)
         .rotateY(angle),
     ),
-    pane(0.018).translate(0.09, 0.22, 0.71),
+    pane(0.018, detail).translate(0.09, 0.22, 0.71),
   ]);
 
 const BARK: Surface = {
@@ -195,12 +200,12 @@ const LAMP: Surface = {
 
 export const turkeyTail: Look = {
   colours: ['#8b6442', '#7a5548', '#a07a4a'],
-  build: () => [
-    { shape: trunk(), surface: BARK, colour: '#6b4f38' },
-    { shape: cutTop(), surface: YEAR_RINGS, colour: '#b98f5e' },
-    { shape: shelves(), surface: SHELF },
-    { shape: door(), surface: PLANKS, colour: '#7b4d2c' },
-    { shape: windowFrames(), surface: PLANKS, colour: '#5a3a22' },
-    { shape: lights(), surface: LAMP, colour: '#ffdf9a' },
+  build: (detail) => [
+    { shape: trunk(detail), surface: BARK, colour: '#6b4f38' },
+    { shape: cutTop(detail), surface: YEAR_RINGS, colour: '#b98f5e' },
+    { shape: shelves(detail), surface: SHELF },
+    { shape: door(detail), surface: PLANKS, colour: '#7b4d2c' },
+    { shape: windowFrames(detail), surface: PLANKS, colour: '#5a3a22' },
+    { shape: lights(detail), surface: LAMP, colour: '#ffdf9a' },
   ],
 };

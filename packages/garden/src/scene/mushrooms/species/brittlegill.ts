@@ -5,11 +5,11 @@ import { GILLS, STEM } from '../surfaces.ts';
 /** A glossy, sunken cap in almost any colour, on a stem as white as chalk. */
 export const brittlegill: Look = {
   colours: ['#9c2138', '#b5485a', '#6f2a52', '#6d7d45', '#c7a045', '#7f3328', '#a65f78', '#54485f'],
-  build() {
+  build(detail) {
     const size: CapSize = { radius: 0.46, at: 0.5, height: 0.15 };
     return [
       {
-        shape: cap('dished', size),
+        shape: cap('dished', size, { detail }),
         surface: {
           name: 'brittlegill cap',
           paint: `
@@ -25,9 +25,14 @@ export const brittlegill: Look = {
           wave: 0.02,
         },
       },
-      { shape: gills(size, 0.06, 0.08), surface: GILLS, colour: '#f6f0e2' },
       {
-        shape: stem({ bottom: 0.1, top: 0.085, height: 0.5, foot: 1.05, curve: 0.02 }),
+        shape: gills(size, 0.06, 0.08, { detail }),
+        surface: GILLS,
+        colour: '#f6f0e2',
+        seenUntil: 1,
+      },
+      {
+        shape: stem({ bottom: 0.1, top: 0.085, height: 0.5, foot: 1.05, curve: 0.02 }, { detail }),
         surface: STEM,
         colour: '#f5f0e6',
       },

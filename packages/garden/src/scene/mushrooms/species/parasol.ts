@@ -6,11 +6,11 @@ import { GILLS, VEIL } from '../surfaces.ts';
 /** Tall, with brown scales around a dark middle and a stem like snakeskin. */
 export const parasol: Look = {
   colours: ['#6d4a30', '#7b583a', '#5f402a'],
-  build() {
+  build(detail) {
     const size: CapSize = { radius: 0.56, at: 1.02, height: 0.2 };
     return [
       {
-        shape: cap('umbrella', size),
+        shape: cap('umbrella', size, { detail }),
         surface: {
           name: 'parasol cap',
           paint: `
@@ -26,9 +26,14 @@ export const parasol: Look = {
           wave: 0.03,
         },
       },
-      { shape: gills(size, 0.07, 0.05), surface: GILLS, colour: '#f3ecdc' },
       {
-        shape: stem({ bottom: 0.055, top: 0.04, height: 1, foot: 1.9, curve: 0.04 }),
+        shape: gills(size, 0.07, 0.05, { detail }),
+        surface: GILLS,
+        colour: '#f3ecdc',
+        seenUntil: 1,
+      },
+      {
+        shape: stem({ bottom: 0.055, top: 0.04, height: 1, foot: 1.9, curve: 0.04 }, { detail }),
         surface: {
           name: 'parasol stem',
           paint: `
@@ -41,7 +46,7 @@ export const parasol: Look = {
         },
         colour: '#e6d8bd',
       },
-      { shape: skirt(0.046, 0.76, 0.07), surface: VEIL, colour: '#e9dcc4' },
+      { shape: skirt(0.046, 0.76, 0.07, detail), surface: VEIL, colour: '#e9dcc4' },
     ];
   },
 };

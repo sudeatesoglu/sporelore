@@ -1,16 +1,27 @@
 import type { PlacedIsland } from '@sporelore/core';
-import { type BufferGeometry, Group, type InstancedMesh } from 'three';
-import { type Copy, copies, regrow } from '../copies.ts';
+import { type BufferGeometry, type Frustum, Group, type Material } from 'three';
+import type { Copy } from '../copies.ts';
+import { type Crowd, createCrowd } from '../crowd.ts';
+import type { Detail } from '../detail.ts';
+import { DETAILS } from '../detail.ts';
 import { type SkinUniforms, skin } from '../skin.ts';
 import { PLANT_KINDS, type PlantKind, plantIsland } from './planting.ts';
 import { fernShape, grassShape, leafShape, mossShape, soilShape, stoneShape } from './shapes.ts';
 import { FLOOR } from './skins.ts';
 
-const PLANT_SHAPES: Readonly<Record<PlantKind, () => BufferGeometry>> = {
-  grass: grassShape,
-  fern: fernShape,
-  leaf: leafShape,
-  stone: stoneShape,
+type Plant = {
+  readonly shape: (detail: Detail) => BufferGeometry;
+  /** Seen from far away, grass and leaves are too small to draw. */
+  readonly far: boolean;
+  /** The shadows of grass and leaves are too small to see, but cost as much. */
+  readonly shadows: boolean;
+};
+
+const PLANTS: Readonly<Record<PlantKind, Plant>> = {
+  grass: { shape: grassShape, far: false, shadows: false },
+  fern: { shape: fernShape, far: true, shadows: true },
+  leaf: { shape: leafShape, far: false, shadows: false },
+  stone: { shape: stoneShape, far: true, shadows: true },
 };
 
 /**
@@ -25,12 +36,15 @@ export type Floor = {
    * number of the cell among all islands, in the order of their land.
    */
   grow(shareOf: (cell: number) => number): void;
+  /** Draws the ground that can be in sight, at one level of detail. */
+  show(sight: Frustum, level: number): void;
 };
 
 export function createFloor(
   islands: readonly PlacedIsland[],
   collectedAt: string,
   uniforms: SkinUniforms,
+  shadowLevel = 1,
 ): Floor {
   const planted = islands.map((island) => plantIsland(island, collectedAt));
   // Which cell each tile and plant belongs to, counted over all islands.
@@ -43,35 +57,48 @@ export function createFloor(
   const plants = planted.flatMap((island, i) =>
     island.plants.map((plant) => ({ ...plant, at: (firsts[i] ?? 0) + plant.cell })),
   );
-  const layers: { mesh: InstancedMesh; list: readonly (Copy & { at: number })[] }[] = [];
-  const add = (mesh: InstancedMesh, list: readonly (Copy & { at: number })[]) => {
-    layers.push({ mesh, list });
-    return mesh;
+  const layers: { crowd: Crowd; list: readonly (Copy & { at: number })[] }[] = [];
+  const floor = new Group();
+  const add = (
+    list: readonly (Copy & { at: number })[],
+    shape: (detail: Detail) => BufferGeometry,
+    material: Material,
+    { far = true, shadows = true } = {},
+  ) => {
+    const levels = DETAILS.map((detail, level) =>
+      level === DETAILS.length - 1 && !far ? [] : [{ shape: shape(detail), material }],
+    );
+    const crowd = createCrowd(levels, list, { shadowLevel: shadows && shadowLevel });
+    layers.push({ crowd, list });
+    floor.add(crowd.group);
   };
 
-  const floor = new Group();
-  const moss = tiles.map((tile) => ({ ...tile, colour: tile.moss }));
-  const soil = tiles.map((tile) => ({
-    ...tile,
-    y: tile.y - 0.28,
-    tall: tile.depth,
-    colour: tile.soil,
-  }));
-  floor.add(
-    add(copies(mossShape(), skin(FLOOR.moss, uniforms), moss), moss),
-    add(copies(soilShape(), skin(FLOOR.soil, uniforms), soil), soil),
+  add(
+    tiles.map((tile) => ({ ...tile, colour: tile.moss })),
+    mossShape,
+    skin(FLOOR.moss, uniforms),
+  );
+  add(
+    tiles.map((tile) => ({ ...tile, y: tile.y - 0.28, tall: tile.depth, colour: tile.soil })),
+    soilShape,
+    skin(FLOOR.soil, uniforms),
   );
   for (const kind of PLANT_KINDS) {
-    const ofKind = plants.filter((plant) => plant.kind === kind);
-    const mesh = add(copies(PLANT_SHAPES[kind](), skin(FLOOR[kind], uniforms), ofKind), ofKind);
-    // The shadows of grass and leaves are too small to see, but cost as much.
-    mesh.castShadow = kind === 'fern' || kind === 'stone';
-    floor.add(mesh);
+    const { shape, far, shadows } = PLANTS[kind];
+    add(
+      plants.filter((plant) => plant.kind === kind),
+      shape,
+      skin(FLOOR[kind], uniforms),
+      { far, shadows },
+    );
   }
   return {
     group: floor,
     grow(shareOf) {
-      for (const { mesh, list } of layers) regrow(mesh, list, (i) => shareOf(list[i]?.at ?? 0));
+      for (const { crowd, list } of layers) crowd.resize((i) => shareOf(list[i]?.at ?? 0));
+    },
+    show(sight, level) {
+      for (const { crowd } of layers) crowd.show(sight, level);
     },
   };
 }
