@@ -17,7 +17,7 @@ A mushroom is the small visible part of a large network under the ground. Work i
 
 ![Up close: fly agarics, chanterelles, parasols, morels, blewits and many more among the grass and tree stumps](docs/assets/garden-close.jpg)
 
-![The same island at night: glowing mushrooms light the grass, and lanterns shine in the tree stumps](docs/assets/garden-night.jpg)
+![The same island at night: glowing mushrooms light the grass, and warm light shines from the tree stumps](docs/assets/garden-night.jpg)
 
 ## What it is for
 
