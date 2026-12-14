@@ -52,10 +52,12 @@ The larger decisions, and the alternatives we turned down, are in [`docs/adr`](d
 1. Pick an issue and say that you are working on it.
 2. Branch from `dev`: `<type>/<issue>-<short-name>`, for example `feat/4-event-format`.
 3. Commit with [Conventional Commits](https://www.conventionalcommits.org) and a body that says why and what. The template is [`.gitmessage`](.gitmessage), and the allowed types and scopes are in [`commitlint.config.ts`](commitlint.config.ts).
-4. Open a pull request into `dev` with `Closes #<issue>`. Its title becomes the commit message, so keep it within 72 characters.
+4. Open a pull request into `dev` with `Closes #<issue>`. GitHub suggests `main`, the default branch, so choose `dev` as the base. Its title becomes the commit message, so keep it within 72 characters.
 5. `CI passed` has to be green. It covers lint, types, tests, build, commit messages and the title. Nobody can push to `dev` or `main` directly, the maintainer included.
 
 `dev` collects finished work. `main` only receives `dev`, when there is a release.
+
+Dependabot opens its weekly updates against `dev`. Its security updates always open against `main`, and CI stops them there. Change such a pull request's base to `dev` (**Edit** next to its title), and the fix arrives in `main` with the next release.
 
 Small pull requests are easier to review than large ones. Tests come with the change.
 
