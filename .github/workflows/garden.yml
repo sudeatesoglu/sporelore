@@ -1,0 +1,132 @@
+name: Garden
+
+# Collects the owner's public work and publishes the page on GitHub Pages:
+# every day, and whenever the owner asks (Actions → Garden → Run workflow).
+# The page is built from main, the released code. Work that is merged into
+# dev appears with the next release.
+# The garden file is part of what is published and is never committed: a
+# daily commit would grow mushrooms by itself (ADR-0001).
+
+on:
+  schedule:
+    # Once a day. Not at the full hour, when GitHub's queue is the busiest.
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  # A change to this file or to the collector is tried out before it is
+  # merged: the garden is collected and built, but not published.
+  pull_request:
+    branches: [dev, main]
+    paths:
+      - .github/workflows/garden.yml
+      - packages/collector/**
+
+# A second run waits for the first, instead of stopping it halfway through
+# publishing.
+concurrency:
+  group: garden-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: false
+
+# Nothing by default. Each job asks for what it needs.
+permissions: {}
+
+jobs:
+  grow:
+    name: Collect and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.released.outputs.built }}
+    steps:
+      # Actions are pinned to a full commit, as in ci.yml. A pull request
+      # tries out its own code; everything else publishes the release.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'main' }}
+          persist-credentials: false
+
+      # Before the first release, main holds no page yet. That is no error.
+      - name: Look for a page to build
+        id: released
+        run: |
+          if [ -f apps/web/package.json ]; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has no page yet. The garden is published after the first release."
+          fi
+
+      - name: Set up pnpm
+        if: steps.released.outputs.built == 'true'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        if: steps.released.outputs.built == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.released.outputs.built == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The token GitHub gives this run is enough: only public work is read.
+      # The garden belongs to whoever owns this copy, so a copy needs no
+      # editing. The example garden.json is replaced only on this machine.
+      - name: Collect the garden
+        if: steps.released.outputs.built == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+        run: pnpm collect "$OWNER" --out apps/web/public/garden.json
+
+      - name: Build the page
+        if: steps.released.outputs.built == 'true'
+        run: pnpm build
+
+      - name: Hand the page over for publishing
+        if: steps.released.outputs.built == 'true' && github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/web/dist
+
+  publish:
+    name: Publish
+    if: needs.grow.outputs.built == 'true' && github.event_name != 'pull_request'
+    needs: grow
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Finding the page this run built, publishing it on Pages, and proving to
+    # Pages that this run is who it says.
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish on GitHub Pages
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+
+  # GitHub turns a schedule off after 60 days without activity in a public
+  # repository, and a copy of sporelore sees none: its owner works elsewhere.
+  # Switching the workflow on again resets that count without a commit. GitHub
+  # does not document this, so docs/publishing.md also says how to switch it
+  # back on by hand.
+  keep-awake:
+    name: Keep the schedule awake
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Switch this workflow on again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh workflow enable garden.yml --repo "$REPOSITORY"
