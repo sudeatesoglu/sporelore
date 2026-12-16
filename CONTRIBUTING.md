@@ -57,7 +57,7 @@ The larger decisions, and the alternatives we turned down, are in [`docs/adr`](d
 
 `dev` collects finished work. `main` only receives `dev`, when there is a release.
 
-Dependabot opens its weekly updates against `dev`. Its security updates always open against `main`, and CI stops them there. Change such a pull request's base to `dev` (**Edit** next to its title), and the fix arrives in `main` with the next release.
+Dependabot opens its weekly updates against `dev`. Its security updates always open against `main`, without the settings in `dependabot.yml`, and CI stops them there. Close such a pull request, make the same update on a branch from `dev` like any other change, and release it soon: the alert closes when `main` has the fix.
 
 Small pull requests are easier to review than large ones. Tests come with the change.
 

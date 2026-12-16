@@ -4,7 +4,7 @@
 
 ![Seven mossy islands full of mushrooms, one for each repository](docs/assets/garden-day.jpg)
 
-> **Status:** the first release is being prepared. The steps under [Grow your own garden](#grow-your-own-garden) work once it is out. The pictures show a made-up garden.
+> **Status:** the first release, [v0.1.0](https://github.com/sudeatesoglu/sporelore/releases/tag/v0.1.0), is out. The pictures show a made-up garden.
 
 ## The idea
 
@@ -37,6 +37,11 @@ You need a personal GitHub account. Accounts of organizations are not supported 
 When the run has a green tick, your garden is at `https://<your-username>.github.io/<repository>/`. From then on it grows by itself once a day. You never have to make a token or run anything on your own computer.
 
 [docs/publishing.md](docs/publishing.md) explains what the workflow does and what to do if it stops.
+
+### Your copy
+
+- **It grows its own island.** Your copy is one of your public repositories, so it appears in your garden too, as a small island. To leave it out, add its name to `GARDEN_WITHOUT` (see [Leaving a repository out](#leaving-a-repository-out)).
+- **Dependabot is set up for sporelore itself.** Its weekly updates look for a `dev` branch, which your copy does not have, so they do not run there. You can delete `.github/dependabot.yml` in your copy. If security updates are turned on for your account, they still open pull requests against `main` when a tool has a known problem, and you can merge them.
 
 ## What is collected
 
