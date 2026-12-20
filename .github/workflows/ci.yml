@@ -80,13 +80,27 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # In sporelore the rule always holds. A copy made from the template has
+      # no dev branch, and there it does not apply: its owner merges straight
+      # into main. If a copy cannot tell, the rule holds there too.
       - name: Only dev may merge into main
         if: github.base_ref == 'main'
         env:
+          GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ github.head_ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BASE_REPO: ${{ github.repository }}
+          HOME_REPO: sudeatesoglu/sporelore
         run: |
+          if [ "$BASE_REPO" != "$HOME_REPO" ] &&
+            ! gh api "repos/$BASE_REPO/branches/dev" --silent 2> "$RUNNER_TEMP/dev.txt"; then
+            if grep -q "HTTP 404" "$RUNNER_TEMP/dev.txt"; then
+              echo "::notice::This repository has no dev branch, so main may receive any pull request."
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/dev.txt"
+            exit 1
+          fi
           if [ "$HEAD_REF" != "dev" ] || [ "$HEAD_REPO" != "$BASE_REPO" ]; then
             echo "::error::Pull requests into main must come from dev in this repository."
             exit 1
