@@ -6,7 +6,7 @@ import {
   type Island,
 } from '@sporelore/core';
 import { CollectError } from '../collect-error.ts';
-import type { Ask } from './client.ts';
+import { type Ask, OutOfRequests } from './client.ts';
 import {
   COMMITS,
   ISSUES,
@@ -57,8 +57,19 @@ export async function collectFromGitHub(
   }
 
   const islands: Island[] = [];
-  for (const repository of kept) {
-    const island = await collectIsland(ask, user, repository, choices.maxPerKind);
+  let stopped = false;
+  for (const [i, repository] of kept.entries()) {
+    let island: Island | null;
+    try {
+      island = await collectIsland(ask, user, repository, choices.maxPerKind);
+    } catch (error) {
+      // Without a single island, yesterday's garden is better than an empty one.
+      if (!(error instanceof OutOfRequests) || islands.length === 0) throw error;
+      // The repositories come newest first, so the newest work is in already.
+      note(`${error.message} Left out ${kept.length - i} repositories with the oldest activity.`);
+      stopped = true;
+      break;
+    }
     if (!island || island.events.length === 0) continue;
     note(`${island.name}: ${island.events.length} events${island.partial ? ', newest only' : ''}`);
     islands.push(island);
@@ -68,7 +79,7 @@ export async function collectFromGitHub(
     version: GARDEN_VERSION,
     collectedAt: utc(now),
     owner: { name: user.name?.trim() || user.login, link: user.url },
-    ...(kept.length < chosen.length ? { partial: true } : {}),
+    ...(stopped || kept.length < chosen.length ? { partial: true } : {}),
     islands: keepKnownRelations(islands),
   };
 }

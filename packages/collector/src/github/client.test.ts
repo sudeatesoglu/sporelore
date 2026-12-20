@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connect, type World } from './client.ts';
+import { connect, OutOfRequests, RESERVE, type World } from './client.ts';
 
 const NOW = Date.parse('2026-06-01T03:00:00Z');
 const TOKEN = 'ghp_verysecret';
@@ -23,7 +23,7 @@ function replying(...replies: (() => Reply)[]) {
     },
     now: () => NOW,
   };
-  return { waits, calls, ask: () => connect(TOKEN, world)('query { x }', {}) };
+  return { waits, calls, world, ask: () => connect(TOKEN, world)('query { x }', {}) };
 }
 
 const limited =
@@ -114,8 +114,73 @@ describe('request limits', () => {
 
   it('stops instead of waiting for an hour', async () => {
     const { ask, waits } = replying(limited(403, inSeconds(1800)));
+    await expect(ask()).rejects.toThrow(OutOfRequests);
     await expect(ask()).rejects.toThrow('used up until 03:30 UTC');
     expect(waits).toEqual([]);
+  });
+
+  describe('keeps a reserve', () => {
+    const leaving = (remaining: number, reset?: number) => () =>
+      Response.json(
+        { data: { fine: true } },
+        {
+          headers: {
+            'x-ratelimit-remaining': String(remaining),
+            ...(reset === undefined ? {} : { 'x-ratelimit-reset': String(reset) }),
+          },
+        },
+      );
+
+    it('and asks again while enough is left', async () => {
+      const { world, calls } = replying(leaving(RESERVE), ok);
+      const ask = connect(TOKEN, world);
+      await ask('query { x }', {});
+      await expect(ask('query { x }', {})).resolves.toEqual({ fine: true });
+      expect(calls).toHaveLength(2);
+    });
+
+    it('and stops asking below it, without a refusal from GitHub', async () => {
+      const { world, calls } = replying(leaving(RESERVE - 1, NOW / 1000 + 600), ok);
+      const ask = connect(TOKEN, world);
+      await ask('query { x }', {});
+      await expect(ask('query { x }', {})).rejects.toThrow('used up until 03:10 UTC');
+      expect(calls).toHaveLength(1);
+    });
+
+    it.each<[string, number, number[]]>([
+      ['waits when the limit is renewed soon', 10, [11]],
+      ['goes on when the limit was renewed already', -5, []],
+    ])('and %s', async (_, seconds, expected) => {
+      const { world, calls, waits } = replying(leaving(0, NOW / 1000 + seconds), ok);
+      const ask = connect(TOKEN, world);
+      await ask('query { x }', {});
+      await expect(ask('query { x }', {})).resolves.toEqual({ fine: true });
+      expect(waits).toEqual(expected);
+      expect(calls).toHaveLength(2);
+    });
+
+    it('and says no time when GitHub gave none', async () => {
+      const { world } = replying(leaving(0));
+      const ask = connect(TOKEN, world);
+      await ask('query { x }', {});
+      await expect(ask('query { x }', {})).rejects.toThrow("GitHub's request limit is used up.");
+    });
+
+    it('and says no time when the time cannot be written down', async () => {
+      const { world } = replying(leaving(0, 1e300));
+      const ask = connect(TOKEN, world);
+      await ask('query { x }', {});
+      await expect(ask('query { x }', {})).rejects.toThrow("GitHub's request limit is used up.");
+    });
+
+    it('and ignores a number that is not one', async () => {
+      const { world } = replying(() =>
+        Response.json({ data: { fine: true } }, { headers: { 'x-ratelimit-remaining': 'soon' } }),
+      );
+      const ask = connect(TOKEN, world);
+      await ask('query { x }', {});
+      await expect(ask('query { x }', {})).resolves.toEqual({ fine: true });
+    });
   });
 });
 
