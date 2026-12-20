@@ -1,8 +1,9 @@
 # Opens pull requests for outdated dependencies once a week, and for known
 # security problems as soon as they are published. The weekly updates go into
 # dev like any other change: main is the default branch, but only receives
-# releases. Security updates ignore target-branch and always open against
-# main; CONTRIBUTING.md says what to do with them.
+# releases. Security updates ignore this file and always open against main;
+# CONTRIBUTING.md says what to do with them. A copy made from the template has
+# no dev branch, so these weekly updates do not run there.
 version: 2
 updates:
   - package-ecosystem: npm
