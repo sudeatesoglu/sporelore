@@ -63,5 +63,4 @@ export type GardenEvent = {
  * it ended in May" cannot be written down.
  */
 export type Progress =
-  | { readonly state: 'open' }
-  | { readonly state: 'done' | 'dropped'; readonly on: string };
+  { readonly state: 'open' } | { readonly state: 'done' | 'dropped'; readonly on: string };
