@@ -31,8 +31,16 @@ A mushroom is the small visible part of a large network under the ground. Work i
 You need a personal GitHub account. Accounts of organizations are not supported yet.
 
 1. **Make your copy.** At the top of this page, press **Use this template → Create a new repository**. Choose **Public**: GitHub Pages is free for public repositories. The name becomes part of the address, for example `garden`.
+
+   <img src="docs/assets/setup/use-template.png" alt="The green Use this template button, open, with Create a new repository at the top" width="265">
+
 2. **Turn on Pages.** In your copy, open **Settings → Pages**, and under **Build and deployment** set **Source** to **GitHub Actions**.
+
+   <img src="docs/assets/setup/pages-source.png" alt="Build and deployment, with Source set to GitHub Actions" width="420">
+
 3. **Grow the first garden.** Open **Actions**. If GitHub asks whether to enable workflows, press the green button. Then choose **Garden** on the left, press **Run workflow**, and run it on `main`.
+
+   <img src="docs/assets/setup/run-workflow.png" alt="The Run workflow window: use workflow from main, then the green Run workflow button" width="300">
 
 When the run has a green tick, your garden is at `https://<your-username>.github.io/<repository>/`. From then on it grows by itself once a day. You never have to make a token or run anything on your own computer.
 
