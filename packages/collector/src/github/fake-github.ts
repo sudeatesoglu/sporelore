@@ -29,9 +29,15 @@ function page<Node>(nodes: readonly Node[], after: unknown): Page<Node> {
   };
 }
 
+/**
+ * `budget` is how many questions the hourly limit allows, one point each. Like
+ * GitHub, the fake says what is left with every answer, and refuses when
+ * nothing is.
+ */
 export function fakeGitHub(
   repositories: readonly FakeRepository[],
   userName: string | null = 'Octo',
+  budget = 5000,
 ) {
   const requests: Request[] = [];
   const full = repositories.map((repository, i) => ({
@@ -118,14 +124,22 @@ export function fakeGitHub(
     return { repository: { isPrivate, releases: page(releases, after) } };
   };
 
+  const now = Date.parse('2026-06-01T03:00:00.123Z');
   const world: World = {
     fetch: async (_, init) => {
       const request = JSON.parse(String(init?.body)) as Request;
       requests.push(request);
-      return Response.json({ data: answer(request) });
+      const headers = {
+        'x-ratelimit-remaining': String(Math.max(0, budget - requests.length)),
+        'x-ratelimit-reset': String(Math.floor(now / 1000) + 1800),
+      };
+      if (requests.length > budget) {
+        return Response.json({ message: 'API rate limit exceeded' }, { status: 403, headers });
+      }
+      return Response.json({ data: answer(request) }, { headers });
     },
     wait: async () => {},
-    now: () => Date.parse('2026-06-01T03:00:00.123Z'),
+    now: () => now,
   };
   return { world, requests };
 }

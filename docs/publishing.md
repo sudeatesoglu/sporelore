@@ -29,6 +29,8 @@ The garden file is published with the page and is never committed. A commit ever
 
 A day without new work is not a problem: the run publishes the same garden again.
 
+The token of a run may ask GitHub a limited number of questions per hour. A very busy account can need more. The run then stops asking while some are left, and publishes the repositories it has read so far, the most recently active first. Its log says how many were left out. If that happens every day, leave out repositories you do not need with `GARDEN_WITHOUT`.
+
 ## When the schedule stops
 
 GitHub turns a schedule off after 60 days without activity in a public repository. A copy of sporelore seldom changes, because its owner works in other repositories. That is why each scheduled run switches its own workflow on again, which resets the count without a commit.
