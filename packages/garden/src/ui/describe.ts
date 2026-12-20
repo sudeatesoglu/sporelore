@@ -108,3 +108,55 @@ function partsOf(parts: readonly GardenEvent[]): string {
 }
 
 const siteOf = (link: string): string => new URL(link).hostname.replace(/^www\./, '');
+
+/** Everything the card says about an island, as text. */
+export type IslandDetails = {
+  readonly name: string;
+  readonly about?: string;
+  readonly facts: readonly Fact[];
+  /** Issues and pull requests still open, newest first. */
+  readonly open: readonly Relation[];
+  /** Only safe addresses. */
+  readonly links: readonly { readonly text: string; readonly href: string }[];
+};
+
+/** How many open pieces of work the card names. The rest are counted. */
+export const OPEN_NAMED = 10;
+
+const KIND_ORDER: readonly EventKind[] = ['commit', 'pull-request', 'review', 'issue', 'release'];
+
+export function describeIsland(island: Island): IslandDetails {
+  const { events } = island;
+  const newestFirst = [...events].sort((a, b) => b.date.localeCompare(a.date));
+  const open = newestFirst.filter(({ progress }) => progress?.state === 'open');
+  const counts = Map.groupBy(events, ({ kind }) => kind);
+  const [newest] = newestFirst;
+
+  return {
+    name: island.name,
+    ...(island.about ? { about: island.about } : {}),
+    facts: [
+      { label: 'Began', value: day(island.date) },
+      ...(newest ? [{ label: 'Last work', value: day(newest.date) }] : []),
+      ...KIND_ORDER.flatMap((kind) => {
+        const count = counts.get(kind)?.length ?? 0;
+        return count === 0
+          ? []
+          : [{ label: KIND_NAMES[kind].many, value: count.toLocaleString('en') }];
+      }),
+      ...(open.length > 0
+        ? [{ label: 'Still open', value: open.length.toLocaleString('en') }]
+        : []),
+      ...(island.partial ? [{ label: 'Shown', value: 'The newest work only' }] : []),
+    ],
+    open: open.slice(0, OPEN_NAMED).map(({ id, title }) => ({ id, title })),
+    links: [
+      ...(isSafeLink(island.link)
+        ? [{ text: `Open on ${siteOf(island.link)}`, href: island.link }]
+        : []),
+      ...(island.website && isSafeLink(island.website)
+        ? [{ text: 'Website', href: island.website }]
+        : []),
+    ],
+  };
+}

@@ -6,6 +6,7 @@ import { createMusic, type Music } from './music/music.ts';
 import { webAudioSynth } from './music/synth.ts';
 import { drawPortraits } from './scene/portraits.ts';
 import { createScene, type GardenScene } from './scene/scene.ts';
+import { watchAddress } from './ui/address.ts';
 import { connectCard } from './ui/choices.ts';
 import { PAGE, PANEL } from './ui/colours.ts';
 import { createHint } from './ui/hint.ts';
@@ -48,8 +49,10 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
   const mood = watchMood(view, show);
   show(mood.mood);
   let stopTime = () => {};
+  let stopAddress = () => {};
   const unmount = () => {
     stopTime();
+    stopAddress();
     music?.dispose();
     mood.dispose();
     scene?.dispose();
@@ -70,13 +73,26 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     showMessage(frame, summary);
     return unmount;
   }
-  const card = connectCard(frame, garden.islands, () => scene);
+  // Each island has an address of its own, which a CV can link to.
+  const address = watchAddress(view, garden.islands, (pointed) => {
+    if (pointed && 'island' in pointed) {
+      time?.showNow();
+      card.showIsland(pointed.island.id, true);
+      return;
+    }
+    card.showIsland(undefined);
+    if (pointed) tell(frame, `There is no island called ${pointed.unknown}.`);
+  });
+  stopAddress = address.dispose;
+  const card = connectCard(frame, garden.islands, () => scene, address.go);
+  let time: ReturnType<typeof createTimelineBar> | undefined;
   try {
     scene = createScene(frame, placeGarden(garden), {
       collectedAt: garden.collectedAt,
       label: summary,
       night: mood.mood === 'night',
       onChoose: card.show,
+      onChooseIsland: (islandId) => card.showIsland(islandId),
     });
     const key = createKey(
       page,
@@ -88,7 +104,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     // the garden as it is now, flies to it and opens its card.
     const list = createList(page, garden.islands, {
       open(eventId) {
-        time.showNow();
+        time?.showNow();
         // Where the list and the card together would cover the garden, the
         // list steps aside, and closing the card leads back to its button.
         if (frame.clientWidth >= ROOM_FOR_BOTH) card.open(eventId);
@@ -120,17 +136,22 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     // While the timeline moves forward, each piece of work that grows sounds.
     const between = grownBetween(garden.islands);
     let last = Number.POSITIVE_INFINITY;
-    const time = createTimelineBar(page, scene.timeline, (moment) => {
+    time = createTimelineBar(page, scene.timeline, (moment) => {
       scene?.showUntil(moment);
       const now = moment ?? Number.POSITIVE_INFINITY;
       sound.grow(between(last, now));
       last = now;
     });
     stopTime = time.dispose;
-    growOnFirstVisit(view, garden.owner.link, scene, time);
+    const { first } = address;
+    // Whoever follows a link to an island came to see that island, not the
+    // whole garden growing.
+    if (!first) growOnFirstVisit(view, garden.owner.link, scene, time);
     const canvas = frame.querySelector('canvas');
     frame.append(styles(page), tools, key.element, list.element, time.element, card.element);
     if (canvas) frame.append(createHint(page, canvas));
+    if (first && 'island' in first) card.showIsland(first.island.id, true);
+    else if (first) tell(frame, `There is no island called ${first.unknown}.`);
   } catch (error) {
     // Some browsers have 3D switched off. The visitor still learns what is here.
     console.warn('The garden could not be drawn.', error);
@@ -146,9 +167,27 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
       frame,
       `${summary} This browser cannot draw it in 3D, so here is all of it as a list.`,
     );
-    frame.append(createList(page, garden.islands, { always: true }).element);
+    const list = createList(page, garden.islands, { always: true });
+    frame.append(list.element);
+    const { first } = address;
+    if (first && 'island' in first) list.reveal(first.island.id);
   }
   return unmount;
+}
+
+/** How long a short note stays, in milliseconds. */
+const NOTE_STAYS = 8000;
+
+/** A short note on top of the garden, read out by a screen reader. */
+function tell(frame: HTMLElement, text: string): void {
+  const page = frame.ownerDocument;
+  frame.querySelector('.sl-notice')?.remove();
+  const note = page.createElement('p');
+  note.className = 'sl-panel sl-notice';
+  note.setAttribute('role', 'status');
+  note.textContent = text;
+  frame.append(note);
+  page.defaultView?.setTimeout(() => note.remove(), NOTE_STAYS);
 }
 
 /** Pixels wide a garden must be to show the list and the card side by side. */

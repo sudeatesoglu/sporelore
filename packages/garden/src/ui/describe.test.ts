@@ -1,6 +1,6 @@
 import type { GardenEvent, Island } from '@sporelore/core';
 import { describe, expect, it } from 'vitest';
-import { day, describeEvent } from './describe.ts';
+import { day, describeEvent, describeIsland, OPEN_NAMED } from './describe.ts';
 
 const event = (id: string, change: Partial<GardenEvent> = {}): GardenEvent => ({
   id,
@@ -104,5 +104,68 @@ describe('describeEvent', () => {
 describe('day', () => {
   it('gives the same day everywhere on Earth', () => {
     expect(day('2026-05-01T23:30:00Z')).toBe('1 May 2026');
+  });
+});
+
+describe('describeIsland', () => {
+  const hello = ISLANDS[0] as Island;
+
+  it('tells what the island is and what grew on it', () => {
+    const details = describeIsland({
+      ...hello,
+      about: 'Rings when the tea is ready',
+      website: 'https://tea.example',
+      events: [...hello.events, event('latest', { date: '2026-07-04T00:00:00Z' })],
+    });
+    expect(details.name).toBe('hello');
+    expect(details.about).toBe('Rings when the tea is ready');
+    expect(details.facts).toEqual([
+      { label: 'Began', value: '1 January 2026' },
+      { label: 'Last work', value: '4 July 2026' },
+      { label: 'Commits', value: '5' },
+      { label: 'Pull requests', value: '2' },
+      { label: 'Reviews', value: '1' },
+      { label: 'Issues', value: '2' },
+      { label: 'Still open', value: '1' },
+    ]);
+    expect(details.open).toEqual([{ id: 'open', title: 'Title of open' }]);
+    expect(details.links).toEqual([
+      { text: 'Open on github.com', href: 'https://github.com/octocat/hello' },
+      { text: 'Website', href: 'https://tea.example' },
+    ]);
+  });
+
+  it('names the newest open work and counts the rest', () => {
+    const many = Array.from({ length: OPEN_NAMED + 3 }, (_, i) =>
+      event(`open ${i}`, {
+        kind: 'issue',
+        date: `2026-05-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
+        progress: { state: 'open' },
+      }),
+    );
+    const details = describeIsland({ ...hello, events: many });
+    expect(details.open).toHaveLength(OPEN_NAMED);
+    expect(details.open[0]?.id).toBe(`open ${OPEN_NAMED + 2}`);
+    expect(details.facts).toContainEqual({ label: 'Still open', value: String(OPEN_NAMED + 3) });
+  });
+
+  it('leaves out what it does not know, and unsafe links', () => {
+    const details = describeIsland({
+      ...hello,
+      link: 'javascript:alert(1)',
+      website: 'javascript:alert(2)',
+      events: [],
+    });
+    expect(details).not.toHaveProperty('about');
+    expect(details.facts).toEqual([{ label: 'Began', value: '1 January 2026' }]);
+    expect(details.open).toEqual([]);
+    expect(details.links).toEqual([]);
+  });
+
+  it('says when only the newest work is shown', () => {
+    expect(describeIsland({ ...hello, partial: true }).facts).toContainEqual({
+      label: 'Shown',
+      value: 'The newest work only',
+    });
   });
 });

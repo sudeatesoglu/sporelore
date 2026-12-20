@@ -31,7 +31,18 @@ export type SceneOptions = {
   readonly night: boolean;
   /** Told about every choice, also one made by tapping the garden. */
   readonly onChoose: (eventId: string | undefined) => void;
+  /**
+   * Told when the ground of an island is tapped, away from its mushrooms, and
+   * with nothing when the tap or Escape chose nothing at all.
+   */
+  readonly onChooseIsland?: (islandId: string | undefined) => void;
 };
+
+/** What a tap can choose: a piece of work, or the ground of an island. */
+type Target = { readonly eventId: string } | { readonly islandId: string };
+
+/** How much of the picture's height an island fills when it is flown to. */
+const ISLAND_SHARE = 0.6;
 
 export type GardenScene = {
   /** Chooses a piece of work and shows its family, or lets go of it. */
@@ -44,6 +55,10 @@ export type GardenScene = {
   slide(right: number, down: number): void;
   /** Moves the picture so that this piece of work is in the middle. */
   flyTo(eventId: string): void;
+  /** Moves the picture so that this island fills the middle of it. */
+  flyToIsland(islandId: string): void;
+  /** Where the middle of an island is in the picture, in pixels from the top left. */
+  whereIsIsland(islandId: string): { x: number; y: number } | undefined;
   /** Turns day into night or back, slowly unless motion is reduced. */
   setNight(night: boolean): void;
   /** When the work of this garden was done. */
@@ -65,7 +80,7 @@ export type GardenScene = {
 export function createScene(
   host: HTMLElement,
   islands: readonly PlacedIsland[],
-  { collectedAt, label, night, onChoose }: SceneOptions,
+  { collectedAt, label, night, onChoose, onChooseIsland }: SceneOptions,
 ): GardenScene {
   const page = host.ownerDocument;
   const browser = page.defaultView ?? globalThis.window;
@@ -146,20 +161,32 @@ export function createScene(
 
   const ray = new Raycaster();
   const point = new Vector2();
-  const stopWatching = watchPointer(canvas, {
+  const ground = new Plane(new Vector3(0, 1, 0), 0);
+  const spotOnGround = new Vector3();
+  const islandAt = ({ x, z }: Vector3) =>
+    islands.find((site) => Math.hypot(x - site.x, z - site.z) <= site.radius)?.island.id;
+  const stopWatching = watchPointer<Target>(canvas, {
     find(x, y) {
       point.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
       ray.setFromCamera(point, view.camera);
       const found = bed.pick(ray)?.eventId;
       // Work that has not been done yet at the moment shown cannot be chosen.
-      return state.canChoose(found) ? found : undefined;
+      if (found !== undefined && state.canChoose(found)) return { eventId: found };
+      if (!onChooseIsland || !ray.ray.intersectPlane(ground, spotOnGround)) return undefined;
+      const islandId = islandAt(spotOnGround);
+      return islandId === undefined ? undefined : { islandId };
     },
-    choose,
+    choose(target) {
+      if (target && 'islandId' in target) {
+        onChooseIsland?.(target.islandId);
+        return;
+      }
+      choose(target?.eventId);
+      if (!target) onChooseIsland?.(undefined);
+    },
   });
 
   // A double click flies to that spot of the ground and comes closer.
-  const ground = new Plane(new Vector3(0, 1, 0), 0);
-  const spotOnGround = new Vector3();
   const flyTo = (event: MouseEvent) => {
     const box = canvas.getBoundingClientRect();
     point.set(
@@ -261,12 +288,19 @@ export function createScene(
   };
   const view = createView(canvas, discs, calm, redraw);
 
+  // Until the picture has its size, how close to come cannot be known: an
+  // island asked for before that is flown to right after.
+  let sized = false;
+  let islandLater: string | undefined;
   const fit = () => {
     const { clientWidth, clientHeight } = host;
     if (clientWidth === 0 || clientHeight === 0) return;
     renderer.setPixelRatio(Math.min(browser.devicePixelRatio, 2));
     renderer.setSize(clientWidth, clientHeight, false);
     view.resize(clientWidth, clientHeight);
+    sized = true;
+    if (islandLater !== undefined) flyToIsland(islandLater);
+    islandLater = undefined;
     // Changing its size empties the canvas, so the next picture cannot wait.
     draw();
   };
@@ -283,6 +317,18 @@ export function createScene(
   const resizes = new ResizeObserver(fit);
   host.append(canvas);
   resizes.observe(host);
+
+  function flyToIsland(islandId: string) {
+    const site = islands.find(({ island }) => island.id === islandId);
+    if (!site) return;
+    if (!sized) {
+      islandLater = islandId;
+      return;
+    }
+    const { camera } = view;
+    const seen = (camera.top - camera.bottom) / camera.zoom;
+    view.goTo(new Vector3(site.x, 0, site.z), (seen * ISLAND_SHARE) / (2 * site.radius));
+  }
 
   const places = new Map(mushrooms.map((mushroom) => [mushroom.eventId, mushroom]));
   const spot = new Vector3();
@@ -315,6 +361,16 @@ export function createScene(
     flyTo(eventId) {
       const mushroom = places.get(eventId);
       if (mushroom) view.goTo(new Vector3(mushroom.x, mushroom.y, mushroom.z), 1);
+    },
+    flyToIsland: (islandId) => flyToIsland(islandId),
+    whereIsIsland(islandId) {
+      const site = islands.find(({ island }) => island.id === islandId);
+      if (!site) return undefined;
+      spot.set(site.x, 0, site.z).project(view.camera);
+      return {
+        x: ((spot.x + 1) / 2) * canvas.clientWidth,
+        y: ((1 - spot.y) / 2) * canvas.clientHeight,
+      };
     },
     setNight(on) {
       [nightFrom, nightTo] = [nightNow, on ? 1 : 0];

@@ -52,6 +52,11 @@ export const STYLES = `
   box-sizing: border-box; padding: 20px 24px 24px;
 }
 .sl-card { right: 16px; width: min(380px, calc(100% - 32px)); }
+.sl-card .sl-copy { display: block; margin-top: 1rem; }
+.sl-notice {
+  position: absolute; left: 50%; top: 76px; transform: translateX(-50%);
+  margin: 0; padding: 12px 18px; max-width: calc(100% - 32px); box-sizing: border-box;
+}
 .sl-key { left: 16px; width: min(330px, calc(100% - 32px)); }
 
 .sl-card .sl-close {
