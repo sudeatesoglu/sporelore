@@ -21,6 +21,20 @@ const ATTEMPTS = 4;
 const TIMEOUT_MS = 30_000;
 /** A longer wait is not worth a running job. The next scheduled run tries again. */
 const LONGEST_WAIT = 120;
+/**
+ * Points of the hourly limit that are never spent. A question costs a point or
+ * two, and GitHub only says what is left after answering.
+ */
+export const RESERVE = 25;
+
+/**
+ * GitHub's hourly limit is used up for longer than a job should wait. What was
+ * collected until then is still worth keeping.
+ */
+export class OutOfRequests extends CollectError {}
+
+/** What GitHub said about the hourly limit with its last answer. */
+type Budget = { remaining: number; reset: number };
 
 /** What one attempt led to: an answer, or a reason to try again after a while. */
 type Attempt = { readonly data: unknown } | { readonly problem: string; readonly wait?: number };
@@ -40,10 +54,12 @@ export function connect(token: string, world: World = realWorld): Ask {
     throw new CollectError('The GitHub token is empty or contains characters that do not belong.');
   }
 
+  const budget: Budget = { remaining: Number.POSITIVE_INFINITY, reset: 0 };
   return async <Data>(query: string, variables: Record<string, unknown>) => {
+    if (budget.remaining < RESERVE) await waitForReset(budget, world);
     let problem = '';
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
-      const result = await tryOnce(key, world, JSON.stringify({ query, variables }));
+      const result = await tryOnce(key, world, JSON.stringify({ query, variables }), budget);
       if ('data' in result) return result.data as Data;
       problem = result.problem;
       if (attempt < ATTEMPTS) await world.wait(result.wait ?? 2 ** attempt);
@@ -52,7 +68,7 @@ export function connect(token: string, world: World = realWorld): Ask {
   };
 }
 
-async function tryOnce(key: string, world: World, body: string): Promise<Attempt> {
+async function tryOnce(key: string, world: World, body: string, budget: Budget): Promise<Attempt> {
   let response: Response;
   let answer: Answer;
   try {
@@ -70,6 +86,12 @@ async function tryOnce(key: string, world: World, body: string): Promise<Attempt
   } catch {
     // Also reached when GitHub answers with an HTML error page.
     return { problem: 'GitHub did not answer properly.' };
+  }
+
+  const remaining = Number(response.headers.get('x-ratelimit-remaining') ?? Number.NaN);
+  if (Number.isFinite(remaining)) {
+    budget.remaining = remaining;
+    budget.reset = Number(response.headers.get('x-ratelimit-reset')) || 0;
   }
 
   if (response.status === 401) throw new CollectError('GitHub did not accept the token.');
@@ -108,9 +130,29 @@ function waitForLimit({ headers }: Response, now: number): Attempt {
   const reset = Number(headers.get('x-ratelimit-reset'));
   const untilReset = headers.get('x-ratelimit-remaining') === '0' && reset > 0;
   const wait = after > 0 ? after : untilReset ? Math.max(1, Math.ceil(reset - now / 1000) + 1) : 60;
-  if (wait > LONGEST_WAIT) {
-    const when = new Date(now + wait * 1000).toISOString().slice(11, 16);
-    throw new CollectError(`GitHub's request limit is used up until ${when} UTC.`);
-  }
+  if (wait > LONGEST_WAIT) throw usedUp(now + wait * 1000);
   return { problem: "GitHub's request limit is used up.", wait };
+}
+
+/**
+ * Below the reserve, a limit that is renewed soon is waited for, as when GitHub
+ * refuses. One that was renewed already is no reason to stop.
+ */
+async function waitForReset(budget: Budget, world: World): Promise<void> {
+  if (budget.reset <= 0) throw usedUp(0);
+  const wait = Math.ceil(budget.reset - world.now() / 1000) + 1;
+  if (wait > LONGEST_WAIT) throw usedUp(budget.reset * 1000);
+  if (wait > 0) await world.wait(wait);
+  budget.remaining = Number.POSITIVE_INFINITY;
+}
+
+/** `until` is a time in milliseconds, or 0 when GitHub did not say. */
+function usedUp(until: number): OutOfRequests {
+  const time = new Date(until);
+  // A time too far away to write down is no time at all.
+  const when =
+    until > 0 && Number.isFinite(time.getTime())
+      ? ` until ${time.toISOString().slice(11, 16)} UTC`
+      : '';
+  return new OutOfRequests(`GitHub's request limit is used up${when}.`);
 }

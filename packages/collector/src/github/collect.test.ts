@@ -1,6 +1,6 @@
 import { type GardenData, readGardenData } from '@sporelore/core';
 import { describe, expect, it } from 'vitest';
-import { connect } from './client.ts';
+import { connect, OutOfRequests, RESERVE } from './client.ts';
 import { type Choices, collectFromGitHub } from './collect.ts';
 import { type FakeRepository, fakeGitHub } from './fake-github.ts';
 
@@ -10,8 +10,9 @@ async function collect(
   repositories: readonly FakeRepository[],
   choices: Partial<Choices> = {},
   userName?: string | null,
+  budget?: number,
 ) {
-  const { world, requests } = fakeGitHub(repositories, userName);
+  const { world, requests } = fakeGitHub(repositories, userName, budget);
   const notes: string[] = [];
   const all = {
     login: 'octocat',
@@ -282,6 +283,47 @@ describe('limits', () => {
     expect(data.partial).toBe(true);
     expect(notes[0]).toContain('Left out 1');
     expect((await collect(three)).data).not.toHaveProperty('partial');
+  });
+});
+
+describe('the hourly limit', () => {
+  // The fake lists two repositories per page, and each island takes four
+  // questions: commits, issues, pull requests and releases.
+  const three = ['a', 'b', 'c'].map((name) => ({ name, commits: [{}] }));
+  const listing = 2;
+  const island = 4;
+
+  it('keeps the islands collected before it runs out', async () => {
+    const { data, notes, requests } = await collect(
+      three,
+      {},
+      undefined,
+      RESERVE + listing + island,
+    );
+    expect(names(data)).toEqual(['a']);
+    expect(data.partial).toBe(true);
+    expect(notes.at(-1)).toBe(
+      "GitHub's request limit is used up until 03:30 UTC. Left out 2 repositories with the oldest activity.",
+    );
+    // It stops while some points are still left, instead of running into a refusal.
+    expect(requests.length).toBeLessThanOrEqual(RESERVE + listing + island + 1);
+  });
+
+  it('keeps the newest repositories, which come first', async () => {
+    const { data } = await collect(three, {}, undefined, RESERVE + listing + 2 * island);
+    expect(names(data)).toEqual(['a', 'b']);
+  });
+
+  it('is not partial when the points are just enough', async () => {
+    const { data } = await collect(three, {}, undefined, RESERVE + listing + 3 * island);
+    expect(names(data)).toEqual(['a', 'b', 'c']);
+    expect(data).not.toHaveProperty('partial');
+  });
+
+  it('writes nothing when not a single island could be collected', async () => {
+    const run = collect(three, {}, undefined, RESERVE + listing);
+    await expect(run).rejects.toBeInstanceOf(OutOfRequests);
+    await expect(run).rejects.toThrow('used up until 03:30 UTC');
   });
 });
 

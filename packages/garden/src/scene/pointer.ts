@@ -1,17 +1,20 @@
 /** A press that moves further than this is turning the garden, not choosing. */
 const STILL = 6;
 
-export type PointerHandlers = {
+export type PointerHandlers<Thing> = {
   /** Whatever lies under this point of the element: something to choose or nothing. */
-  readonly find: (x: number, y: number) => string | undefined;
-  readonly choose: (id: string | undefined) => void;
+  readonly find: (x: number, y: number) => Thing | undefined;
+  readonly choose: (thing: Thing | undefined) => void;
 };
 
 /**
  * Tells choosing from turning: a press that ends where it began chooses what is
  * under it. With a mouse, the pointer shows a hand above something to choose.
  */
-export function watchPointer(element: HTMLElement, { find, choose }: PointerHandlers): () => void {
+export function watchPointer<Thing>(
+  element: HTMLElement,
+  { find, choose }: PointerHandlers<Thing>,
+): () => void {
   let down: { x: number; y: number } | undefined;
   let hover: { x: number; y: number } | undefined;
   let waiting = 0;
