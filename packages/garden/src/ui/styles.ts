@@ -52,6 +52,11 @@ export const STYLES = `
   box-sizing: border-box; padding: 20px 24px 24px;
 }
 .sl-card { right: 16px; width: min(380px, calc(100% - 32px)); }
+.sl-card .sl-copy { display: block; margin-top: 1rem; }
+.sl-notice {
+  position: absolute; left: 50%; top: 76px; transform: translateX(-50%);
+  margin: 0; padding: 12px 18px; max-width: calc(100% - 32px); box-sizing: border-box;
+}
 .sl-key { left: 16px; width: min(330px, calc(100% - 32px)); }
 
 .sl-card .sl-close {
@@ -135,6 +140,10 @@ export const STYLES = `
 .sl-list .sl-island {
   display: inline-block; margin: 0 0 .3rem 24px; padding: 6px 0; color: inherit;
   font-weight: 600; text-underline-offset: .2em;
+}
+.sl-list button.sl-island {
+  border: 0; background: none; font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer;
 }
 .sl-list.sl-flat {
   position: static; max-height: none; width: auto; max-width: 720px;
