@@ -103,6 +103,11 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     // Every piece of work, for a keyboard or a screen reader: opening one shows
     // the garden as it is now, flies to it and opens its card.
     const list = createList(page, garden.islands, {
+      openIsland(islandId) {
+        time?.showNow();
+        if (frame.clientWidth < ROOM_FOR_BOTH) list.close();
+        card.showIsland(islandId, true);
+      },
       open(eventId) {
         time?.showNow();
         // Where the list and the card together would cover the garden, the

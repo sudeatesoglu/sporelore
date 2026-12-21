@@ -17,7 +17,7 @@ export type Frame = {
 
 /** Space for the tallest mushrooms, and for the soil that hangs below an island. */
 const ABOVE = 1.8;
-const BELOW = 2.4;
+export const BELOW = 2.4;
 /** Share of the picture that stays empty around the garden. */
 const MARGIN = 0.06;
 /** A garden with a single small island is not shown larger than this. */

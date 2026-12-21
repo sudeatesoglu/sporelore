@@ -114,8 +114,10 @@ export type IslandDetails = {
   readonly name: string;
   readonly about?: string;
   readonly facts: readonly Fact[];
-  /** Issues and pull requests still open, newest first. */
+  /** Issues and pull requests still open, the newest ones first. */
   readonly open: readonly Relation[];
+  /** How many are still open, also those not named. */
+  readonly openTotal: number;
   /** Only safe addresses. */
   readonly links: readonly { readonly text: string; readonly href: string }[];
 };
@@ -144,12 +146,10 @@ export function describeIsland(island: Island): IslandDetails {
           ? []
           : [{ label: KIND_NAMES[kind].many, value: count.toLocaleString('en') }];
       }),
-      ...(open.length > 0
-        ? [{ label: 'Still open', value: open.length.toLocaleString('en') }]
-        : []),
       ...(island.partial ? [{ label: 'Shown', value: 'The newest work only' }] : []),
     ],
     open: open.slice(0, OPEN_NAMED).map(({ id, title }) => ({ id, title })),
+    openTotal: open.length,
     links: [
       ...(isSafeLink(island.link)
         ? [{ text: `Open on ${siteOf(island.link)}`, href: island.link }]

@@ -126,9 +126,9 @@ describe('describeIsland', () => {
       { label: 'Pull requests', value: '2' },
       { label: 'Reviews', value: '1' },
       { label: 'Issues', value: '2' },
-      { label: 'Still open', value: '1' },
     ]);
     expect(details.open).toEqual([{ id: 'open', title: 'Title of open' }]);
+    expect(details.openTotal).toBe(1);
     expect(details.links).toEqual([
       { text: 'Open on github.com', href: 'https://github.com/octocat/hello' },
       { text: 'Website', href: 'https://tea.example' },
@@ -146,7 +146,7 @@ describe('describeIsland', () => {
     const details = describeIsland({ ...hello, events: many });
     expect(details.open).toHaveLength(OPEN_NAMED);
     expect(details.open[0]?.id).toBe(`open ${OPEN_NAMED + 2}`);
-    expect(details.facts).toContainEqual({ label: 'Still open', value: String(OPEN_NAMED + 3) });
+    expect(details.openTotal).toBe(OPEN_NAMED + 3);
   });
 
   it('leaves out what it does not know, and unsafe links', () => {

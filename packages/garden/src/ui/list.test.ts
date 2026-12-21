@@ -114,4 +114,35 @@ describe('createList', () => {
     // An island with an address that is not safe gets no link either.
     expect(unfold(list.element.querySelectorAll('details')[1]).querySelector('a')).toBeNull();
   });
+
+  it('opens the card of an island with a button, when there is a garden', () => {
+    const chosen: string[] = [];
+    const list = createList(document, ISLANDS, {
+      open: () => {},
+      openIsland: (id) => chosen.push(id),
+    });
+    const section = unfold(list.element.querySelector('details'));
+    const about = section.querySelector<HTMLButtonElement>('button.sl-island');
+    expect(about?.textContent).toBe('About hello');
+    about?.click();
+    expect(chosen).toEqual(['hello']);
+    const flat = createList(document, ISLANDS, { always: true });
+    expect(
+      unfold(flat.element.querySelector('details')).querySelector('button.sl-island'),
+    ).toBeNull();
+  });
+
+  it('opens itself at an island', () => {
+    const list = createList(document, ISLANDS, { open: () => {} });
+    document.body.replaceChildren(list.element);
+    list.reveal('quiet');
+    const [first, second] = list.element.querySelectorAll('details');
+    expect(list.element.hidden).toBe(false);
+    expect(list.button.getAttribute('aria-expanded')).toBe('true');
+    expect(second?.open).toBe(true);
+    expect(first?.open).toBe(false);
+    expect(document.activeElement).toBe(second?.querySelector('summary'));
+    list.reveal('nowhere');
+    expect(document.activeElement).toBe(second?.querySelector('summary'));
+  });
 });

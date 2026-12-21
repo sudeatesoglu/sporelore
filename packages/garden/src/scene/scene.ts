@@ -15,6 +15,7 @@ import { fillScene } from './content.ts';
 import { levelFor } from './detail.ts';
 import { birthsOf } from './floor/births.ts';
 import { Change } from './focus.ts';
+import { BELOW } from './frame.ts';
 import { GardenState } from './garden-state.ts';
 import { addLight } from './light.ts';
 import type { Mushroom } from './mushrooms/grow.ts';
@@ -163,8 +164,19 @@ export function createScene(
   const point = new Vector2();
   const ground = new Plane(new Vector3(0, 1, 0), 0);
   const spotOnGround = new Vector3();
-  const islandAt = ({ x, z }: Vector3) =>
-    islands.find((site) => Math.hypot(x - site.x, z - site.z) <= site.radius)?.island.id;
+  // An island is its ground and the soil hanging below it: the ray is
+  // followed down through both, so that a tap on a cliff finds the island too.
+  const level = new Plane(new Vector3(0, 1, 0), 0);
+  const islandAt = (): string | undefined => {
+    for (let depth = 0; depth <= BELOW; depth += BELOW / 4) {
+      level.constant = depth;
+      if (!ray.ray.intersectPlane(level, spotOnGround)) continue;
+      const { x, z } = spotOnGround;
+      const site = islands.find((each) => Math.hypot(x - each.x, z - each.z) <= each.radius);
+      if (site) return site.island.id;
+    }
+    return undefined;
+  };
   const stopWatching = watchPointer<Target>(canvas, {
     find(x, y) {
       point.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
@@ -172,8 +184,8 @@ export function createScene(
       const found = bed.pick(ray)?.eventId;
       // Work that has not been done yet at the moment shown cannot be chosen.
       if (found !== undefined && state.canChoose(found)) return { eventId: found };
-      if (!onChooseIsland || !ray.ray.intersectPlane(ground, spotOnGround)) return undefined;
-      const islandId = islandAt(spotOnGround);
+      if (!onChooseIsland) return undefined;
+      const islandId = islandAt();
       return islandId === undefined ? undefined : { islandId };
     },
     choose(target) {

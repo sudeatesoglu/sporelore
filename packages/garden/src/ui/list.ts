@@ -16,6 +16,8 @@ export type ListOptions = {
    * link to where it can be read, as when the garden cannot be drawn.
    */
   readonly open?: (eventId: string) => void;
+  /** Opens the card of an island in the garden. */
+  readonly openIsland?: (islandId: string) => void;
   /** Shown all the time, as the page itself, rather than behind a button. */
   readonly always?: boolean;
 };
@@ -28,7 +30,7 @@ export type ListOptions = {
 export function createList(
   page: Document,
   islands: readonly Island[],
-  { open, always = false }: ListOptions = {},
+  { open, openIsland, always = false }: ListOptions = {},
 ): WorkList {
   const panel = page.createElement('aside');
   panel.className = always ? 'sl-panel sl-list sl-flat' : 'sl-panel sl-list';
@@ -63,7 +65,9 @@ export function createList(
   const heading = page.createElement('h2');
   heading.textContent = 'All work';
   panel.append(heading);
-  const sections = new Map(islands.map((island) => [island.id, sectionOf(page, island, open)]));
+  const sections = new Map(
+    islands.map((island) => [island.id, sectionOf(page, island, open, openIsland)]),
+  );
   panel.append(...sections.values());
 
   return {
@@ -89,6 +93,7 @@ function sectionOf(
   page: Document,
   island: Island,
   open: ((eventId: string) => void) | undefined,
+  openIsland?: (islandId: string) => void,
 ): HTMLDetailsElement {
   const section = page.createElement('details');
   const summary = page.createElement('summary');
@@ -108,6 +113,15 @@ function sectionOf(
     const list = page.createElement('ol');
     const newestFirst = [...island.events].sort((a, b) => b.date.localeCompare(a.date));
     list.append(...newestFirst.map((event) => itemOf(page, event, open)));
+    // The card of the island, for whoever cannot tap its ground.
+    if (openIsland) {
+      const about = page.createElement('button');
+      about.type = 'button';
+      about.className = 'sl-island';
+      about.textContent = `About ${island.name}`;
+      about.addEventListener('click', () => openIsland(island.id));
+      section.append(about);
+    }
     if (isSafeLink(island.link)) {
       const link = linkTo(page, island.link, `Open ${island.name} ↗`);
       link.className = 'sl-island';

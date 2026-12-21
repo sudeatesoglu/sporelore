@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountGarden } from './mount.ts';
 
 const garden = (ownerName: string, titles: string[]) =>
@@ -88,5 +88,33 @@ describe('mountGarden', () => {
     );
     expect(host.querySelector('img')).toBeNull();
     expect(host.querySelector('[role=alert]')?.textContent).toContain(id);
+  });
+
+  describe('with the address of an island', () => {
+    const start = window.location.href;
+    afterEach(() => window.history.replaceState(null, '', start));
+
+    it('opens the list at that island when it cannot be drawn', () => {
+      window.history.replaceState(null, '', '#hello');
+      const unmount = mountGarden(host, garden('Octo', ['one']));
+      expect(host.querySelector('details')?.open).toBe(true);
+      unmount();
+    });
+
+    it('opens the list as always for an address that fits no island', () => {
+      window.history.replaceState(null, '', '#nowhere');
+      mountGarden(host, garden('Octo', ['one']));
+      expect(host.querySelector('details')?.open).toBe(false);
+    });
+
+    it('stops following the address when it is taken away', () => {
+      const add = vi.spyOn(window, 'addEventListener');
+      const remove = vi.spyOn(window, 'removeEventListener');
+      const unmount = mountGarden(host, garden('Octo', ['one']));
+      const follows = add.mock.calls.filter(([type]) => type === 'hashchange');
+      expect(follows).toHaveLength(1);
+      unmount();
+      expect(remove.mock.calls.filter(([type]) => type === 'hashchange')).toHaveLength(1);
+    });
   });
 });

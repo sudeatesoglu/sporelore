@@ -104,7 +104,14 @@ export function createCard(page: Document, choose: (eventId: string | undefined)
       card.replaceChildren(closeButton(), make('p', 'Island', 'sl-eyebrow'), title);
       if (details.about) card.append(make('p', details.about, 'sl-note'));
       card.append(factsOf(details.facts));
-      if (details.open.length > 0) card.append(groupOf('Still open', details.open));
+      const { open: named, openTotal } = details;
+      if (named.length > 0) {
+        const heading =
+          named.length < openTotal
+            ? `Still open: the newest ${named.length} of ${openTotal.toLocaleString('en')}`
+            : `Still open: ${openTotal}`;
+        card.append(groupOf(heading, named));
+      }
       card.append(...details.links.map(linkOf));
 
       // Where the page may write to the clipboard, the link is one press away.

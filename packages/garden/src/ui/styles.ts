@@ -141,6 +141,10 @@ export const STYLES = `
   display: inline-block; margin: 0 0 .3rem 24px; padding: 6px 0; color: inherit;
   font-weight: 600; text-underline-offset: .2em;
 }
+.sl-list button.sl-island {
+  border: 0; background: none; font: inherit; font-weight: 600;
+  text-decoration: underline; cursor: pointer;
+}
 .sl-list.sl-flat {
   position: static; max-height: none; width: auto; max-width: 720px;
   margin: 0 auto 2rem; box-shadow: none;
