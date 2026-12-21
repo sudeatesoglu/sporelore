@@ -40,7 +40,9 @@ export type Address = {
 
 /**
  * Follows the address of the page. `onChange` hears about back and forward,
- * and about a link to another island, but not about `go`.
+ * and about a link to another island, but not about `go`. Taking an island's
+ * address away leaves any other address, such as a heading of the page
+ * around the garden, as it is.
  */
 export function watchAddress(
   view: Window,
@@ -61,8 +63,17 @@ export function watchAddress(
     go(island) {
       const wanted = island ? addressOf(island) : '';
       if (wanted === known) return;
+      const now = readAddress(known, islands);
+      const atIsland = now !== undefined && 'island' in now;
+      // An address that is no island's belongs to the page around the garden.
+      if (!island && !atIsland) return;
       const { pathname, search } = view.location;
-      view.history.pushState(null, '', wanted || `${pathname}${search}`);
+      const url = wanted || `${pathname}${search}`;
+      // A link written with other capitals is only made right: it is not a
+      // step of its own, or going back would lead to the same island again.
+      if (island && atIsland && now.island.id === island.id)
+        view.history.replaceState(null, '', url);
+      else view.history.pushState(null, '', url);
       known = view.location.hash;
     },
     dispose() {

@@ -47,10 +47,11 @@ function setUp(mushroomAt: { x: number; y: number }, islands: readonly Island[] 
     whereIsIsland: vi.fn(() => mushroomAt),
   };
   const onIsland = vi.fn();
-  const card = connectCard(frame, islands, () => garden, onIsland);
+  const showNow = vi.fn();
+  const card = connectCard(frame, islands, () => garden, { onIsland, showNow });
   frame.append(card.element);
   vi.spyOn(card.element, 'getBoundingClientRect').mockReturnValue(box(0, 464, 390, 380));
-  return { card, garden, onIsland };
+  return { card, garden, onIsland, showNow };
 }
 
 describe('connectCard', () => {
@@ -170,6 +171,15 @@ describe('connectCard', () => {
       expect(onIsland).toHaveBeenLastCalledWith(undefined);
     });
 
+    it('gives the focus back to the place it is told to', () => {
+      const { card } = setUp({ x: 0, y: 0 });
+      const back = document.createElement('button');
+      document.body.append(back);
+      card.showIsland('hello', true, back);
+      card.element.querySelector<HTMLButtonElement>('.sl-close')?.click();
+      expect(document.activeElement).toBe(back);
+    });
+
     it('flies there and moves the focus into the card when asked', () => {
       const { card, garden } = setUp({ x: 0, y: 0 });
       card.showIsland('hello', true);
@@ -185,10 +195,11 @@ describe('connectCard', () => {
       expect(card.element.getAttribute('aria-label')).toBe('Chosen island');
     });
 
-    it('leaves the island for work chosen on its card', () => {
-      const { card, garden, onIsland } = setUp({ x: 0, y: 0 }, withOpenIssue);
+    it('leaves the island for work chosen on its card, shown as it is now', () => {
+      const { card, garden, onIsland, showNow } = setUp({ x: 0, y: 0 }, withOpenIssue);
       card.showIsland('hello');
       card.element.querySelector<HTMLButtonElement>('.sl-related')?.click();
+      expect(showNow).toHaveBeenCalledOnce();
       expect(garden.choose).toHaveBeenCalledWith('issue');
       expect(card.element.getAttribute('aria-label')).toBe('Chosen work');
       expect(onIsland).toHaveBeenLastCalledWith(undefined);

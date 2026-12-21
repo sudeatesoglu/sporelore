@@ -6,7 +6,7 @@ import { createMusic, type Music } from './music/music.ts';
 import { webAudioSynth } from './music/synth.ts';
 import { drawPortraits } from './scene/portraits.ts';
 import { createScene, type GardenScene } from './scene/scene.ts';
-import { watchAddress } from './ui/address.ts';
+import { type Pointed, watchAddress } from './ui/address.ts';
 import { connectCard } from './ui/choices.ts';
 import { PAGE, PANEL } from './ui/colours.ts';
 import { createHint } from './ui/hint.ts';
@@ -73,18 +73,20 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     showMessage(frame, summary);
     return unmount;
   }
-  // Each island has an address of its own, which a CV can link to.
-  const address = watchAddress(view, garden.islands, (pointed) => {
+  // Each island has an address of its own, which a CV can link to. Later
+  // addresses that are no island's belong to the page around the garden.
+  let followAddress = (pointed: Pointed) => {
     if (pointed && 'island' in pointed) {
       time?.showNow();
       card.showIsland(pointed.island.id, true);
-      return;
-    }
-    card.showIsland(undefined);
-    if (pointed) tell(frame, `There is no island called ${pointed.unknown}.`);
-  });
+    } else if (!pointed) card.showIsland(undefined);
+  };
+  const address = watchAddress(view, garden.islands, (pointed) => followAddress(pointed));
   stopAddress = address.dispose;
-  const card = connectCard(frame, garden.islands, () => scene, address.go);
+  const card = connectCard(frame, garden.islands, () => scene, {
+    onIsland: address.go,
+    showNow: () => time?.showNow(),
+  });
   let time: ReturnType<typeof createTimelineBar> | undefined;
   try {
     scene = createScene(frame, placeGarden(garden), {
@@ -105,8 +107,11 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     const list = createList(page, garden.islands, {
       openIsland(islandId) {
         time?.showNow();
-        if (frame.clientWidth < ROOM_FOR_BOTH) list.close();
-        card.showIsland(islandId, true);
+        if (frame.clientWidth >= ROOM_FOR_BOTH) card.showIsland(islandId, true);
+        else {
+          list.close();
+          card.showIsland(islandId, true, list.button);
+        }
       },
       open(eventId) {
         time?.showNow();
@@ -151,12 +156,13 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     const { first } = address;
     // Whoever follows a link to an island came to see that island, not the
     // whole garden growing.
-    if (!first) growOnFirstVisit(view, garden.owner.link, scene, time);
+    const toIsland = first !== undefined && 'island' in first;
+    if (!toIsland) growOnFirstVisit(view, garden.owner.link, scene, time);
     const canvas = frame.querySelector('canvas');
     frame.append(styles(page), tools, key.element, list.element, time.element, card.element);
     if (canvas) frame.append(createHint(page, canvas));
     if (first && 'island' in first) card.showIsland(first.island.id, true);
-    else if (first) tell(frame, `There is no island called ${first.unknown}.`);
+    else if (first) tell(frame, noIsland(first.unknown));
   } catch (error) {
     // Some browsers have 3D switched off. The visitor still learns what is here.
     console.warn('The garden could not be drawn.', error);
@@ -174,10 +180,23 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     );
     const list = createList(page, garden.islands, { always: true });
     frame.append(list.element);
+    // Without the garden, an address opens the list at its island.
+    followAddress = (pointed) => {
+      if (pointed && 'island' in pointed) list.reveal(pointed.island.id);
+    };
     const { first } = address;
     if (first && 'island' in first) list.reveal(first.island.id);
+    else if (first) tell(frame, noIsland(first.unknown));
   }
   return unmount;
+}
+
+/** A link can say anything after the #, so only the start of it is repeated. */
+const NAME_SHOWN = 40;
+
+export function noIsland(name: string): string {
+  const shown = name.length > NAME_SHOWN ? `${name.slice(0, NAME_SHOWN)}…` : name;
+  return `There is no island called ${shown}.`;
 }
 
 /** How long a short note stays, in milliseconds. */

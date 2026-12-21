@@ -93,4 +93,22 @@ describe('watchAddress', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'));
     expect(heard).toHaveLength(2);
   });
+
+  it('makes a link with other capitals right, without a step of its own', () => {
+    window.history.replaceState(null, '', '#DawnPing');
+    const address = watchAddress(window, islands, () => {});
+    const steps = window.history.length;
+    address.go(islands[0]);
+    expect(window.location.hash).toBe('#dawnping');
+    expect(window.history.length).toBe(steps);
+    address.dispose();
+  });
+
+  it('leaves an address of the page around the garden alone', () => {
+    window.history.replaceState(null, '', '#contact');
+    const address = watchAddress(window, islands, () => {});
+    address.go(undefined);
+    expect(window.location.hash).toBe('#contact');
+    address.dispose();
+  });
 });

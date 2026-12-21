@@ -22,8 +22,18 @@ export function connectCard(
   frame: HTMLElement,
   islands: readonly Island[],
   garden: () => Garden | undefined,
-  /** Told which island the card shows, or that it shows none. */
-  onIsland: (island: Island | undefined) => void = () => {},
+  {
+    onIsland = () => {},
+    showNow = () => {},
+  }: {
+    /** Told which island the card shows, or that it shows none. */
+    readonly onIsland?: (island: Island | undefined) => void;
+    /**
+     * Shows the garden as it is now. Work named on the card of an island may
+     * not have grown yet at the moment shown.
+     */
+    readonly showNow?: () => void;
+  } = {},
 ): {
   readonly element: HTMLElement;
   /** Shows the card for a choice made in the garden, or hides it. */
@@ -38,7 +48,7 @@ export function connectCard(
    * Shows the card of an island, or closes it. With `fly`, the picture flies
    * to the island first and the focus moves into the card.
    */
-  showIsland(islandId: string | undefined, fly?: boolean): void;
+  showIsland(islandId: string | undefined, fly?: boolean, returnTo?: HTMLElement): void;
 } {
   const page = frame.ownerDocument;
   // Following a relation on the card moves the focus along with it, so a
@@ -59,6 +69,7 @@ export function connectCard(
       return;
     }
     following = eventId !== undefined;
+    if (following && islandShown !== undefined) showNow();
     garden()?.choose(eventId);
     following = false;
   });
@@ -94,7 +105,7 @@ export function connectCard(
     if (move.x !== 0 || move.y !== 0) garden()?.slide(move.x, move.y);
   };
 
-  const showIsland = (islandId: string | undefined, fly = false) => {
+  const showIsland = (islandId: string | undefined, fly = false, returnTo?: HTMLElement) => {
     const island = islands.find(({ id }) => id === islandId);
     if (!island) {
       if (islandShown === undefined) return;
@@ -107,7 +118,7 @@ export function connectCard(
     // A chosen mushroom is let go of, which closes its card first.
     if (shown !== undefined) garden()?.choose(undefined);
     if (fly) {
-      cameFrom = (page.activeElement as HTMLElement | null) ?? undefined;
+      cameFrom = returnTo ?? (page.activeElement as HTMLElement | null) ?? undefined;
       garden()?.flyToIsland(island.id);
     }
     islandShown = island.id;

@@ -44,6 +44,8 @@ type Target = { readonly eventId: string } | { readonly islandId: string };
 
 /** How much of the picture's height an island fills when it is flown to. */
 const ISLAND_SHARE = 0.6;
+/** How long a click waits for a second one, in milliseconds. */
+const DOUBLE_CLICK = 300;
 
 export type GardenScene = {
   /** Chooses a piece of work and shows its family, or lets go of it. */
@@ -177,6 +179,7 @@ export function createScene(
     }
     return undefined;
   };
+  let islandTap = 0;
   const stopWatching = watchPointer<Target>(canvas, {
     find(x, y) {
       point.set((x / canvas.clientWidth) * 2 - 1, 1 - (y / canvas.clientHeight) * 2);
@@ -189,8 +192,12 @@ export function createScene(
       return islandId === undefined ? undefined : { islandId };
     },
     choose(target) {
+      browser.clearTimeout(islandTap);
       if (target && 'islandId' in target) {
-        onChooseIsland?.(target.islandId);
+        // The first half of a double click, which comes closer, is not a tap
+        // on the island: the tap waits until it cannot be one.
+        const { islandId } = target;
+        islandTap = browser.setTimeout(() => onChooseIsland?.(islandId), DOUBLE_CLICK);
         return;
       }
       choose(target?.eventId);
@@ -200,6 +207,7 @@ export function createScene(
 
   // A double click flies to that spot of the ground and comes closer.
   const flyTo = (event: MouseEvent) => {
+    browser.clearTimeout(islandTap);
     const box = canvas.getBoundingClientRect();
     point.set(
       ((event.clientX - box.left) / box.width) * 2 - 1,
@@ -395,6 +403,7 @@ export function createScene(
       stopWatching();
       canvas.removeEventListener('webglcontextrestored', restore);
       canvas.removeEventListener('dblclick', flyTo);
+      browser.clearTimeout(islandTap);
       browser.cancelAnimationFrame(next);
       browser.clearTimeout(flowing);
       view.dispose();
