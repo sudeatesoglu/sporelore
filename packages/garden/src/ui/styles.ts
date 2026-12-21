@@ -177,6 +177,14 @@ export const STYLES = `
 }
 @container (max-width: 699px) { .sl-hint { white-space: normal; width: max-content; max-width: calc(100% - 32px); text-align: center; } }
 
+/*
+ * Below this width the timeline reaches under the panels at the sides, which
+ * then end above it: 76px of buttons on top, 96px of timeline below.
+ */
+@container (max-width: 1351px) {
+  .sl-card, .sl-key, .sl-list { max-height: calc(100% - 172px); }
+}
+
 /* On a phone the card is a sheet at the bottom, and the picture slides up. */
 @container (max-width: 699px) {
   .sl-card {
