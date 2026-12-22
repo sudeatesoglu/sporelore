@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountGarden, noIsland } from './mount.ts';
+import { mountGarden, noIsland, onSearchKey } from './mount.ts';
 
 const garden = (ownerName: string, titles: string[]) =>
   JSON.stringify({
@@ -105,7 +105,7 @@ describe('mountGarden', () => {
       window.history.replaceState(null, '', '#nowhere');
       mountGarden(host, garden('Octo', ['one']));
       expect(host.querySelector('details')?.open).toBe(false);
-      expect(host.querySelector('[role=status]')?.textContent).toBe(
+      expect(host.querySelector('.sl-notice')?.textContent).toBe(
         'There is no island called nowhere.',
       );
     });
@@ -133,5 +133,43 @@ describe('mountGarden', () => {
   it('repeats only the start of an address that fits no island', () => {
     expect(noIsland('tea')).toBe('There is no island called tea.');
     expect(noIsland('x'.repeat(200))).toBe(`There is no island called ${'x'.repeat(40)}….`);
+  });
+
+  it('goes to the search on "/", unless it is typed into something', () => {
+    const go = vi.fn();
+    const stop = onSearchKey(window, go);
+    const press = (target: EventTarget, init: KeyboardEventInit = {}) => {
+      const key = new KeyboardEvent('keydown', {
+        key: '/',
+        bubbles: true,
+        cancelable: true,
+        ...init,
+      });
+      target.dispatchEvent(key);
+      return key;
+    };
+    const field = document.createElement('input');
+    document.body.replaceChildren(field);
+    expect(press(document.body).defaultPrevented).toBe(true);
+    press(field);
+    press(document.body, { metaKey: true });
+    press(document.body, { key: 'a' });
+    expect(go).toHaveBeenCalledOnce();
+    stop();
+    press(document.body);
+    expect(go).toHaveBeenCalledOnce();
+  });
+
+  it('searches the list when it cannot be drawn, and "/" goes there', () => {
+    document.body.replaceChildren(host);
+    const unmount = mountGarden(host, garden('Octo', ['plant tea', 'water']));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '/' }));
+    const box = host.querySelector('input');
+    expect(document.activeElement).toBe(box);
+    if (!box) throw new Error('no search');
+    box.value = 'tea';
+    box.dispatchEvent(new Event('input'));
+    expect(host.querySelector('.sl-found')?.textContent).toBe('Found 1 piece of work.');
+    unmount();
   });
 });

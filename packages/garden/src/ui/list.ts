@@ -1,5 +1,9 @@
 import { type GardenEvent, type Island, isSafeLink } from '@sporelore/core';
 import { day, KIND_NAMES } from './describe.ts';
+import { type Filters, indexOf, search } from './search.ts';
+
+/** How many results are put on the page at a time. */
+export const RESULTS_SHOWN = 50;
 
 export type WorkList = {
   /** The button that opens and closes the list. */
@@ -8,6 +12,8 @@ export type WorkList = {
   close(): void;
   /** Opens the list at an island, as an address does when 3D cannot be drawn. */
   reveal(islandId: string): void;
+  /** Opens the list with the focus in its search box. */
+  search(): void;
 };
 
 export type ListOptions = {
@@ -20,6 +26,10 @@ export type ListOptions = {
   readonly openIsland?: (islandId: string) => void;
   /** Shown all the time, as the page itself, rather than behind a button. */
   readonly always?: boolean;
+  /** When the garden was collected: "Last 7 days" counts back from it. */
+  readonly collectedAt?: string;
+  /** Told which work a search found, or that nothing is searched for. */
+  readonly onFound?: (eventIds: ReadonlySet<string> | undefined) => void;
 };
 
 /**
@@ -30,7 +40,13 @@ export type ListOptions = {
 export function createList(
   page: Document,
   islands: readonly Island[],
-  { open, openIsland, always = false }: ListOptions = {},
+  {
+    open,
+    openIsland,
+    always = false,
+    collectedAt = new Date().toISOString(),
+    onFound = () => {},
+  }: ListOptions = {},
 ): WorkList {
   const panel = page.createElement('aside');
   panel.className = always ? 'sl-panel sl-list sl-flat' : 'sl-panel sl-list';
@@ -55,7 +71,15 @@ export function createList(
     if (!panel.hidden) panel.querySelector('summary')?.focus();
   });
   panel.addEventListener('keydown', (event) => {
-    if (always || event.key !== 'Escape') return;
+    if (event.key !== 'Escape') return;
+    // Escape first empties the search, and only then closes the list.
+    if (event.target === box && box.value !== '') {
+      event.stopPropagation();
+      box.value = '';
+      find();
+      return;
+    }
+    if (always) return;
     // Escape closes only this panel, not the card or anything behind it.
     event.stopPropagation();
     show(false);
@@ -68,19 +92,124 @@ export function createList(
   const sections = new Map(
     islands.map((island) => [island.id, sectionOf(page, island, open, openIsland)]),
   );
-  panel.append(...sections.values());
+
+  // Search: the list becomes what fits the words typed and the filters.
+  const form = page.createElement('form');
+  form.className = 'sl-search';
+  form.setAttribute('role', 'search');
+  const box = page.createElement('input');
+  box.type = 'search';
+  box.setAttribute('aria-label', 'Search the work');
+  box.placeholder = 'Title, #number, repository, species';
+  box.autocomplete = 'off';
+  box.spellcheck = false;
+  const filters = page.createElement('div');
+  filters.className = 'sl-filters';
+  const chosen: { open: boolean; recent: boolean } = { open: false, recent: false };
+  const filterOf = (name: keyof Filters, text: string) => {
+    const filter = page.createElement('button');
+    filter.type = 'button';
+    filter.className = 'sl-filter';
+    filter.textContent = text;
+    filter.setAttribute('aria-pressed', 'false');
+    filter.addEventListener('click', () => {
+      chosen[name] = !chosen[name];
+      filter.setAttribute('aria-pressed', String(chosen[name]));
+      find();
+    });
+    return filter;
+  };
+  filters.append(filterOf('open', 'Open now'), filterOf('recent', 'Last 7 days'));
+  form.append(box, filters);
+  // Enter has nothing to send: the results are already there.
+  form.addEventListener('submit', (event) => event.preventDefault());
+  const told = page.createElement('p');
+  told.className = 'sl-found';
+  told.setAttribute('role', 'status');
+  const results = page.createElement('div');
+  results.className = 'sl-results';
+  results.hidden = true;
+  panel.append(form, told, results, ...sections.values());
+
+  const entries = indexOf(islands);
+  const find = () => {
+    const found = search(entries, islands, box.value, chosen, collectedAt);
+    for (const section of sections.values()) section.hidden = found !== undefined;
+    results.hidden = found === undefined;
+    results.replaceChildren();
+    if (!found) {
+      told.textContent = '';
+      onFound(undefined);
+      return;
+    }
+    onFound(new Set(found.work.map(({ event }) => event.id)));
+    told.textContent = foundText(found.islands.length, found.work.length, box.value);
+    if (found.islands.length > 0) {
+      const named = page.createElement('ol');
+      named.className = 'sl-named';
+      named.append(
+        ...found.islands.map((island) =>
+          islandItemOf(page, island, () => {
+            if (openIsland) openIsland(island.id);
+            else {
+              box.value = '';
+              find();
+              reveal(island.id);
+            }
+          }),
+        ),
+      );
+      results.append(named);
+    }
+    const list = page.createElement('ol');
+    results.append(list);
+    let shown = 0;
+    const more = page.createElement('button');
+    more.type = 'button';
+    more.className = 'sl-all';
+    const showMore = () => {
+      const next = found.work.slice(shown, shown + RESULTS_SHOWN);
+      list.append(...next.map(({ event, island }) => itemOf(page, event, open, island.name)));
+      shown += next.length;
+      const left = found.work.length - shown;
+      more.hidden = left === 0;
+      more.textContent = `Show ${Math.min(left, RESULTS_SHOWN)} more`;
+    };
+    more.addEventListener('click', () => {
+      const first = shown;
+      showMore();
+      // The focus goes on to the first of the new results.
+      list.children[first]?.querySelector<HTMLElement>('button, a')?.focus();
+    });
+    showMore();
+    results.append(more);
+  };
+  box.addEventListener('input', find);
+
+  const reveal = (islandId: string) => {
+    const section = sections.get(islandId);
+    if (!section) return;
+    show(true);
+    section.open = true;
+    section.scrollIntoView?.({ block: 'start' });
+    section.querySelector('summary')?.focus();
+  };
 
   return {
     button,
     element: panel,
     close: () => show(false),
     reveal(islandId) {
-      const section = sections.get(islandId);
-      if (!section) return;
+      if (box.value !== '' || chosen.open || chosen.recent) {
+        box.value = '';
+        find();
+      }
+      reveal(islandId);
+    },
+    search() {
       show(true);
-      section.open = true;
-      section.scrollIntoView?.({ block: 'start' });
-      section.querySelector('summary')?.focus();
+      box.focus();
+      box.select();
     },
   };
 }
@@ -136,10 +265,14 @@ function itemOf(
   page: Document,
   event: GardenEvent,
   open: ((eventId: string) => void) | undefined,
+  /** The island it is on, for work shown outside its island. */
+  where?: string,
 ): HTMLLIElement {
   const item = page.createElement('li');
   const what = page.createElement('small');
-  what.textContent = `${KIND_NAMES[event.kind].one} · ${day(event.date)}`;
+  what.textContent = [KIND_NAMES[event.kind].one, where, day(event.date)]
+    .filter(Boolean)
+    .join(' · ');
   const title = page.createElement('span');
   title.textContent = event.title;
 
@@ -168,4 +301,36 @@ function linkTo(page: Document, href: string, text?: string): HTMLAnchorElement 
   link.rel = 'noopener noreferrer';
   if (text) link.textContent = text;
   return link;
+}
+
+/** An island whose name fits a search. */
+function islandItemOf(page: Document, island: Island, choose: () => void): HTMLLIElement {
+  const item = page.createElement('li');
+  const button = page.createElement('button');
+  button.type = 'button';
+  button.className = 'sl-work';
+  const what = page.createElement('small');
+  const count = island.events.length;
+  what.textContent = `Island · ${count.toLocaleString('en')} ${count === 1 ? 'piece' : 'pieces'} of work`;
+  const name = page.createElement('span');
+  name.textContent = island.name;
+  button.append(what, name);
+  button.addEventListener('click', choose);
+  item.append(button);
+  return item;
+}
+
+/** What a search found, read out by a screen reader as it changes. */
+function foundText(islands: number, work: number, typed: string): string {
+  if (islands === 0 && work === 0) {
+    const words = typed.trim();
+    if (words === '') return 'No work fits these filters.';
+    const shown = words.length > 40 ? `${words.slice(0, 40)}…` : words;
+    return `Nothing matches “${shown}”. Try a repository name, a number such as #12, or a species such as morel.`;
+  }
+  const parts = [
+    ...(islands > 0 ? [`${islands} ${islands === 1 ? 'island' : 'islands'}`] : []),
+    `${work.toLocaleString('en')} ${work === 1 ? 'piece' : 'pieces'} of work`,
+  ];
+  return `Found ${parts.join(' and ')}.`;
 }
