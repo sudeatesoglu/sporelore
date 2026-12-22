@@ -45,6 +45,7 @@ export function fakeGitHub(
     url: `https://github.com/octocat/${repository.name}`,
     description: null,
     homepageUrl: null,
+    primaryLanguage: null,
     createdAt: DAY,
     isPrivate: false,
     ...repository,

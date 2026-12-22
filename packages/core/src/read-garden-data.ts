@@ -70,6 +70,7 @@ function readIsland(value: unknown, index: number): Island {
     link: link(island, 'link'),
     ...optional(island, 'about', text),
     ...optional(island, 'website', link),
+    ...optional(island, 'language', text),
     ...optional(island, 'partial', flag),
     events: list(island, 'events').map((event, i) =>
       readEvent(named(event, `${island.where}, event`, i)),
