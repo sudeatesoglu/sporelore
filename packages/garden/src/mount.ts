@@ -176,6 +176,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     console.warn('The garden could not be drawn.', error);
     stopTime();
     stopTime = () => {};
+    stopSearchKey();
     music?.dispose();
     music = undefined;
     scene?.dispose();

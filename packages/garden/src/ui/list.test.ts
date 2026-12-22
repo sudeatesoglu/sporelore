@@ -165,6 +165,7 @@ describe('createList', () => {
         collectedAt: '2026-05-03T00:00:00Z',
         onFound: (ids) => found.push(ids),
       });
+      list.search();
       type(list, 'once');
       expect(titles(list)).toEqual(['ring once']);
       expect(told(list)).toBe('Found 1 piece of work.');
@@ -280,6 +281,35 @@ describe('createList', () => {
       expect(box.value).toBe('');
       expect(list.element.querySelector('details')?.hidden).toBe(false);
       expect(list.element.querySelector('details')?.open).toBe(true);
+    });
+
+    it('lets go of the filters too to show an island', () => {
+      const list = createList(document, ISLANDS, { always: true });
+      document.body.replaceChildren(list.element);
+      const open = list.element.querySelector<HTMLButtonElement>('.sl-filter');
+      open?.click();
+      list.reveal('hello');
+      expect(open?.getAttribute('aria-pressed')).toBe('false');
+      expect(list.element.querySelector('details')?.hidden).toBe(false);
+      expect(document.activeElement).toBe(list.element.querySelector('summary'));
+    });
+
+    it('dims the garden only while the list is open', () => {
+      const found: (ReadonlySet<string> | undefined)[] = [];
+      const list = createList(document, ISLANDS, {
+        open: () => {},
+        onFound: (ids) => found.push(ids),
+      });
+      document.body.replaceChildren(list.button, list.element);
+      list.search();
+      type(list, 'once');
+      expect(found.at(-1)).toEqual(new Set(['new']));
+      list.close();
+      expect(found.at(-1)).toBeUndefined();
+      list.button.click();
+      expect(found.at(-1)).toEqual(new Set(['new']));
+      // Opened again during a search, the list is read from its search box.
+      expect(document.activeElement).toBe(list.element.querySelector('input'));
     });
 
     it('sends nothing anywhere on Enter', () => {

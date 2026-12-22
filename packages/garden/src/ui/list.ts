@@ -61,14 +61,21 @@ export function createList(
   button.setAttribute('aria-controls', panel.id);
   button.setAttribute('aria-expanded', 'false');
 
+  // What a search found stands out in the garden only while the list that
+  // says why is open.
+  let lit: ReadonlySet<string> | undefined;
   const show = (shown: boolean) => {
     panel.hidden = !shown;
     button.setAttribute('aria-expanded', String(shown));
+    onFound(shown ? lit : undefined);
   };
   button.addEventListener('click', () => {
     show(panel.hidden !== false);
-    // The list opens where it is read: the focus moves to its first island.
-    if (!panel.hidden) panel.querySelector('summary')?.focus();
+    if (panel.hidden) return;
+    // The list opens where it is read: at its search when one is going on,
+    // otherwise at its first island.
+    if (!results.hidden) box.focus();
+    else panel.querySelector('summary')?.focus();
   });
   panel.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return;
@@ -106,6 +113,7 @@ export function createList(
   const filters = page.createElement('div');
   filters.className = 'sl-filters';
   const chosen: { open: boolean; recent: boolean } = { open: false, recent: false };
+  const filterButtons: HTMLButtonElement[] = [];
   const filterOf = (name: keyof Filters, text: string) => {
     const filter = page.createElement('button');
     filter.type = 'button';
@@ -117,6 +125,7 @@ export function createList(
       filter.setAttribute('aria-pressed', String(chosen[name]));
       find();
     });
+    filterButtons.push(filter);
     return filter;
   };
   filters.append(filterOf('open', 'Open now'), filterOf('recent', 'Last 7 days'));
@@ -137,12 +146,12 @@ export function createList(
     for (const section of sections.values()) section.hidden = found !== undefined;
     results.hidden = found === undefined;
     results.replaceChildren();
+    lit = found && new Set(found.work.map(({ event }) => event.id));
+    if (!panel.hidden) onFound(lit);
     if (!found) {
       told.textContent = '';
-      onFound(undefined);
       return;
     }
-    onFound(new Set(found.work.map(({ event }) => event.id)));
     told.textContent = foundText(found.islands.length, found.work.length, box.value);
     if (found.islands.length > 0) {
       const named = page.createElement('ol');
@@ -200,8 +209,11 @@ export function createList(
     element: panel,
     close: () => show(false),
     reveal(islandId) {
-      if (box.value !== '' || chosen.open || chosen.recent) {
+      if (!results.hidden) {
         box.value = '';
+        chosen.open = false;
+        chosen.recent = false;
+        for (const filter of filterButtons) filter.setAttribute('aria-pressed', 'false');
         find();
       }
       reveal(islandId);
