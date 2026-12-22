@@ -21,6 +21,7 @@ export class GardenState {
   private familyNow: ReadonlySet<string> | undefined;
   private familyIslands: ReadonlySet<string> = new Set();
   private kind: EventKind | undefined;
+  private found: ReadonlySet<string> | undefined;
   private moment: number | undefined;
 
   /**
@@ -81,6 +82,13 @@ export class GardenState {
     return true;
   }
 
+  /** Lets the work a search found stand out, or stops. Says whether that changed anything. */
+  light(found: ReadonlySet<string> | undefined): boolean {
+    if (found === this.found) return false;
+    this.found = found;
+    return true;
+  }
+
   /**
    * Shows the garden as it was at a moment, or as it is now. Lets go of a
    * chosen piece of work that had not been done yet. Says whether it changed.
@@ -101,7 +109,9 @@ export class GardenState {
     const kind = this.kindOf.get(mushroom.eventId);
     return (
       shareOf(mushroom, this.familyNow, this.familyIslands, (id) => this.islandOf.get(id)) *
-      (this.kind && kind !== this.kind ? OTHER_KIND : 1)
+      ((this.kind && kind !== this.kind) || (this.found && !this.found.has(mushroom.eventId))
+        ? OTHER_KIND
+        : 1)
     );
   }
 

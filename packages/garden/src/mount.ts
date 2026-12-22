@@ -50,9 +50,11 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
   show(mood.mood);
   let stopTime = () => {};
   let stopAddress = () => {};
+  let stopSearchKey = () => {};
   const unmount = () => {
     stopTime();
     stopAddress();
+    stopSearchKey();
     music?.dispose();
     mood.dispose();
     scene?.dispose();
@@ -105,6 +107,8 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     // Every piece of work, for a keyboard or a screen reader: opening one shows
     // the garden as it is now, flies to it and opens its card.
     const list = createList(page, garden.islands, {
+      collectedAt: garden.collectedAt,
+      onFound: (found) => scene?.light(found),
       openIsland(islandId) {
         time?.showNow();
         if (frame.clientWidth >= ROOM_FOR_BOTH) card.showIsland(islandId, true);
@@ -123,6 +127,10 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
           card.open(eventId, list.button);
         }
       },
+    });
+    stopSearchKey = onSearchKey(view, () => {
+      key.close();
+      list.search();
     });
     // The key and the list share a place: one closes the other.
     key.button.addEventListener('click', () => list.close());
@@ -168,6 +176,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     console.warn('The garden could not be drawn.', error);
     stopTime();
     stopTime = () => {};
+    stopSearchKey();
     music?.dispose();
     music = undefined;
     scene?.dispose();
@@ -178,7 +187,10 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
       frame,
       `${summary} This browser cannot draw it in 3D, so here is all of it as a list.`,
     );
-    const list = createList(page, garden.islands, { always: true });
+    const list = createList(page, garden.islands, {
+      always: true,
+      collectedAt: garden.collectedAt,
+    });
     frame.append(list.element);
     // Without the garden, an address opens the list at its island.
     followAddress = (pointed) => {
@@ -187,6 +199,7 @@ export function mountGarden(host: HTMLElement, json: string): () => void {
     const { first } = address;
     if (first && 'island' in first) list.reveal(first.island.id);
     else if (first) tell(frame, noIsland(first.unknown));
+    stopSearchKey = onSearchKey(view, () => list.search());
   }
   return unmount;
 }
@@ -238,3 +251,19 @@ function describeGarden({ owner, islands }: GardenData): string {
 }
 
 const count = (n: number, thing: string): string => `${n} ${thing}${n === 1 ? '' : 's'}`;
+
+/**
+ * "/" goes to the search, as on GitHub, unless it is typed into something.
+ * Gives back how to stop listening.
+ */
+export function onSearchKey(view: Window, go: () => void): () => void {
+  const listen = (event: KeyboardEvent) => {
+    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement | null;
+    if (target?.closest?.('input, textarea, select, [contenteditable]')) return;
+    event.preventDefault();
+    go();
+  };
+  view.addEventListener('keydown', listen);
+  return () => view.removeEventListener('keydown', listen);
+}

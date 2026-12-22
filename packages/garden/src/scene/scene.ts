@@ -52,6 +52,8 @@ export type GardenScene = {
   choose(eventId: string | undefined): void;
   /** Lets one kind of work stand out, or none. */
   highlight(kind: EventKind | undefined): void;
+  /** Lets the work a search found stand out, or stops. */
+  light(found: ReadonlySet<string> | undefined): void;
   /** Where a mushroom stands in the picture, in pixels from the top left. */
   whereIs(eventId: string): { x: number; y: number } | undefined;
   /** Slides the picture by this many pixels. */
@@ -364,6 +366,9 @@ export function createScene(
     choose,
     highlight(next) {
       if (state.highlight(next)) resize();
+    },
+    light(found) {
+      if (state.light(found)) resize();
     },
     whereIs(eventId) {
       const mushroom = places.get(eventId);

@@ -66,6 +66,21 @@ describe('GardenState', () => {
     expect(state.goalOf(mushroom('pull'))).toBe(OTHER_KIND);
   });
 
+  it('lets the work a search found stand out, together with a kind', () => {
+    const state = new GardenState(WORK, BIRTHS);
+    const found = new Set(['late', 'pull']);
+    expect(state.light(found)).toBe(true);
+    expect(state.light(found)).toBe(false);
+    expect(state.goalOf(mushroom('late'))).toBe(1);
+    expect(state.goalOf(mushroom('alone'))).toBe(OTHER_KIND);
+    state.highlight('commit');
+    expect(state.goalOf(mushroom('late'))).toBe(1);
+    expect(state.goalOf(mushroom('pull'))).toBe(OTHER_KIND);
+    expect(state.light(undefined)).toBe(true);
+    state.highlight(undefined);
+    expect(state.goalOf(mushroom('alone'))).toBe(1);
+  });
+
   it('shows only what was done by a moment, ground included', () => {
     const state = new GardenState(WORK, BIRTHS);
     expect(state.growthOf('late')).toBe(1);
