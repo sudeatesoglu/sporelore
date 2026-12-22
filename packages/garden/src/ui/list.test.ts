@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { Island } from '@sporelore/core';
 import { describe, expect, it, vi } from 'vitest';
-import { createList } from './list.ts';
+import { createList, RESULTS_SHOWN } from './list.ts';
 
 const ISLANDS: Island[] = [
   {
@@ -144,5 +144,179 @@ describe('createList', () => {
     expect(document.activeElement).toBe(second?.querySelector('summary'));
     list.reveal('nowhere');
     expect(document.activeElement).toBe(second?.querySelector('summary'));
+  });
+
+  describe('search', () => {
+    const type = (list: ReturnType<typeof createList>, text: string) => {
+      const box = list.element.querySelector('input') as HTMLInputElement;
+      box.value = text;
+      box.dispatchEvent(new Event('input'));
+      return box;
+    };
+    const titles = (list: ReturnType<typeof createList>) =>
+      [...list.element.querySelectorAll('.sl-results li span')].map((span) => span.textContent);
+    const told = (list: ReturnType<typeof createList>) =>
+      list.element.querySelector('.sl-found')?.textContent;
+
+    it('turns the list into what fits, and lights it up in the garden', () => {
+      const found: (ReadonlySet<string> | undefined)[] = [];
+      const list = createList(document, ISLANDS, {
+        open: () => {},
+        collectedAt: '2026-05-03T00:00:00Z',
+        onFound: (ids) => found.push(ids),
+      });
+      list.search();
+      type(list, 'once');
+      expect(titles(list)).toEqual(['ring once']);
+      expect(told(list)).toBe('Found 1 piece of work.');
+      expect(list.element.querySelector('.sl-results small')?.textContent).toBe(
+        'Pull request · hello · 2 May 2026',
+      );
+      expect([...list.element.querySelectorAll('details')].every((one) => one.hidden)).toBe(true);
+      expect(found.at(-1)).toEqual(new Set(['new']));
+      type(list, '');
+      expect(list.element.querySelector<HTMLElement>('.sl-results')?.hidden).toBe(true);
+      expect(list.element.querySelector('details')?.hidden).toBe(false);
+      expect(told(list)).toBe('');
+      expect(found.at(-1)).toBeUndefined();
+    });
+
+    it('says when nothing fits, and what to try', () => {
+      const list = createList(document, ISLANDS, { open: () => {} });
+      type(list, 'teapot');
+      expect(titles(list)).toEqual([]);
+      expect(told(list)).toBe(
+        'Nothing matches “teapot”. Try a repository name, a number such as #12, or a species such as morel.',
+      );
+      type(list, 'x'.repeat(100));
+      expect(told(list)).toContain(`“${'x'.repeat(40)}…”`);
+    });
+
+    it('filters by what is open and by the last seven days', () => {
+      const list = createList(document, ISLANDS, {
+        open: () => {},
+        collectedAt: '2026-05-03T00:00:00Z',
+      });
+      const [open, recent] = list.element.querySelectorAll<HTMLButtonElement>('.sl-filter');
+      open?.click();
+      expect(open?.getAttribute('aria-pressed')).toBe('true');
+      expect(told(list)).toBe('No work fits these filters.');
+      open?.click();
+      recent?.click();
+      expect(titles(list)).toEqual(['ring once', 'the bell rings twice']);
+    });
+
+    it('names the islands that fit, and opens their card', () => {
+      const chosen: string[] = [];
+      const list = createList(document, ISLANDS, {
+        open: () => {},
+        openIsland: (id) => chosen.push(id),
+      });
+      type(list, 'quiet');
+      expect(told(list)).toBe('Found 1 island and 0 pieces of work.');
+      list.element.querySelector<HTMLButtonElement>('.sl-named button')?.click();
+      expect(chosen).toEqual(['quiet']);
+    });
+
+    it('opens the island in the list when there is no garden', () => {
+      const list = createList(document, ISLANDS, { always: true });
+      document.body.replaceChildren(list.element);
+      const box = type(list, 'hello');
+      list.element.querySelector<HTMLButtonElement>('.sl-named button')?.click();
+      expect(box.value).toBe('');
+      expect(list.element.querySelector('details')?.open).toBe(true);
+      // Without a garden, work found is a link to where it lives.
+      type(list, 'ring');
+      expect(list.element.querySelector('.sl-results a')?.getAttribute('href')).toBe(
+        'https://github.com/octocat/hello/pull/2',
+      );
+    });
+
+    it('shows many results a few at a time', () => {
+      const many: Island[] = [
+        {
+          ...(ISLANDS[0] as Island),
+          events: Array.from({ length: RESULTS_SHOWN + 3 }, (_, i) => ({
+            id: `e${i}`,
+            kind: 'commit' as const,
+            title: `step ${i}`,
+            date: '2026-05-01T00:00:00Z',
+            link: 'https://github.com/octocat/hello',
+          })),
+        },
+      ];
+      const list = createList(document, many, { open: () => {} });
+      document.body.replaceChildren(list.element);
+      type(list, 'step');
+      expect(titles(list)).toHaveLength(RESULTS_SHOWN);
+      const more = list.element.querySelector<HTMLButtonElement>('.sl-results .sl-all');
+      expect(more?.textContent).toBe('Show 3 more');
+      more?.click();
+      expect(titles(list)).toHaveLength(RESULTS_SHOWN + 3);
+      expect(more?.hidden).toBe(true);
+      expect(document.activeElement).toBe(
+        list.element.querySelectorAll('.sl-results li button')[RESULTS_SHOWN],
+      );
+    });
+
+    it('empties the search on Escape before it closes', () => {
+      const list = createList(document, ISLANDS, { open: () => {} });
+      document.body.replaceChildren(list.button, list.element);
+      list.search();
+      expect(list.element.hidden).toBe(false);
+      const box = type(list, 'ring');
+      expect(document.activeElement).toBe(box);
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(box.value).toBe('');
+      expect(list.element.hidden).toBe(false);
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      expect(list.element.hidden).toBe(true);
+    });
+
+    it('lets go of the search to show an island it is told to', () => {
+      const list = createList(document, ISLANDS, { open: () => {} });
+      document.body.replaceChildren(list.element);
+      const box = type(list, 'ring');
+      list.reveal('hello');
+      expect(box.value).toBe('');
+      expect(list.element.querySelector('details')?.hidden).toBe(false);
+      expect(list.element.querySelector('details')?.open).toBe(true);
+    });
+
+    it('lets go of the filters too to show an island', () => {
+      const list = createList(document, ISLANDS, { always: true });
+      document.body.replaceChildren(list.element);
+      const open = list.element.querySelector<HTMLButtonElement>('.sl-filter');
+      open?.click();
+      list.reveal('hello');
+      expect(open?.getAttribute('aria-pressed')).toBe('false');
+      expect(list.element.querySelector('details')?.hidden).toBe(false);
+      expect(document.activeElement).toBe(list.element.querySelector('summary'));
+    });
+
+    it('dims the garden only while the list is open', () => {
+      const found: (ReadonlySet<string> | undefined)[] = [];
+      const list = createList(document, ISLANDS, {
+        open: () => {},
+        onFound: (ids) => found.push(ids),
+      });
+      document.body.replaceChildren(list.button, list.element);
+      list.search();
+      type(list, 'once');
+      expect(found.at(-1)).toEqual(new Set(['new']));
+      list.close();
+      expect(found.at(-1)).toBeUndefined();
+      list.button.click();
+      expect(found.at(-1)).toEqual(new Set(['new']));
+      // Opened again during a search, the list is read from its search box.
+      expect(document.activeElement).toBe(list.element.querySelector('input'));
+    });
+
+    it('sends nothing anywhere on Enter', () => {
+      const list = createList(document, ISLANDS, { open: () => {} });
+      const sent = new Event('submit', { cancelable: true });
+      list.element.querySelector('form')?.dispatchEvent(sent);
+      expect(sent.defaultPrevented).toBe(true);
+    });
   });
 });

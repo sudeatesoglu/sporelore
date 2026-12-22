@@ -145,6 +145,25 @@ export const STYLES = `
   border: 0; background: none; font: inherit; font-weight: 600;
   text-decoration: underline; cursor: pointer;
 }
+.sl-search { margin: 0 12px .5rem; }
+.sl-search input {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 14px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 22px;
+  background: transparent; color: inherit; font: inherit;
+}
+.sl-search input::placeholder { color: inherit; opacity: .6; }
+.sl-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sl-filter {
+  min-height: 36px; padding: 0 14px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 18px; background: transparent; color: inherit;
+  font: 600 .85rem/1 var(--sl-sans); cursor: pointer;
+}
+.sl-filter[aria-pressed=true] { background: var(--sl-text); color: var(--sl-back); }
+.sl-found { margin: 0 12px .5rem; font-size: .9rem; }
+.sl-found:empty { display: none; }
+.sl-results .sl-work { padding-left: 12px; }
+.sl-results .sl-named { border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.sl-list details[hidden], .sl-results[hidden] { display: none; }
 .sl-list.sl-flat {
   position: static; max-height: none; width: auto; max-width: 720px;
   margin: 0 auto 2rem; box-shadow: none;
@@ -176,6 +195,14 @@ export const STYLES = `
   font-size: .9rem; pointer-events: none;
 }
 @container (max-width: 699px) { .sl-hint { white-space: normal; width: max-content; max-width: calc(100% - 32px); text-align: center; } }
+
+/*
+ * Below this width the timeline reaches under the panels at the sides, which
+ * then end above it: 76px of buttons on top, 96px of timeline below.
+ */
+@container (max-width: 1351px) {
+  .sl-card, .sl-key, .sl-list { max-height: calc(100% - 172px); }
+}
 
 /* On a phone the card is a sheet at the bottom, and the picture slides up. */
 @container (max-width: 699px) {

@@ -40,6 +40,7 @@ describe('collectFromGitHub', () => {
         name: 'tea',
         description: ' Tells when the tea is ready ',
         homepageUrl: 'https://tea.example',
+        primaryLanguage: { name: 'TypeScript' },
         commits: [
           {
             oid: 'abc',
@@ -94,6 +95,7 @@ describe('collectFromGitHub', () => {
           link: tea,
           about: 'Tells when the tea is ready',
           website: 'https://tea.example/',
+          language: 'TypeScript',
           events: [
             {
               id: 'github:1:issue:1',

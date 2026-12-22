@@ -31,6 +31,8 @@ export type Island = {
   readonly link: string;
   readonly about?: string;
   readonly website?: string;
+  /** What most of it is written in, such as "TypeScript". */
+  readonly language?: string;
   /** Some events were left out. */
   readonly partial?: boolean;
   readonly events: readonly GardenEvent[];

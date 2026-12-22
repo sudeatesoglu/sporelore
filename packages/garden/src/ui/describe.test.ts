@@ -115,11 +115,13 @@ describe('describeIsland', () => {
       ...hello,
       about: 'Rings when the tea is ready',
       website: 'https://tea.example',
+      language: 'TypeScript',
       events: [...hello.events, event('latest', { date: '2026-07-04T00:00:00Z' })],
     });
     expect(details.name).toBe('hello');
     expect(details.about).toBe('Rings when the tea is ready');
     expect(details.facts).toEqual([
+      { label: 'Language', value: 'TypeScript' },
       { label: 'Began', value: '1 January 2026' },
       { label: 'Last work', value: '4 July 2026' },
       { label: 'Commits', value: '5' },

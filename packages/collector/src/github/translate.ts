@@ -24,6 +24,7 @@ export function islandOf(
 ): Island {
   const about = repository.description?.trim();
   const website = websiteOf(repository.homepageUrl);
+  const language = repository.primaryLanguage?.name.trim();
   return {
     id: `github:${repository.databaseId}`,
     name: repository.name,
@@ -31,6 +32,7 @@ export function islandOf(
     link: repository.url,
     ...(about ? { about } : {}),
     ...(website ? { website } : {}),
+    ...(language ? { language } : {}),
     ...(partial ? { partial } : {}),
     events,
   };

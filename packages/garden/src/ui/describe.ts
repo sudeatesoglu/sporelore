@@ -138,6 +138,7 @@ export function describeIsland(island: Island): IslandDetails {
     name: island.name,
     ...(island.about ? { about: island.about } : {}),
     facts: [
+      ...(island.language ? [{ label: 'Language', value: island.language }] : []),
       { label: 'Began', value: day(island.date) },
       ...(newest ? [{ label: 'Last work', value: day(newest.date) }] : []),
       ...KIND_ORDER.flatMap((kind) => {

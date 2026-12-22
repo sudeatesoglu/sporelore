@@ -54,6 +54,7 @@ A fuller one is in [`apps/web/public/garden.json`](../apps/web/public/garden.jso
 | `events` | required | List of events in any order, may be empty |
 | `about` | optional | One sentence |
 | `website` | optional | Link to the running project |
+| `language` | optional | What most of it is written in, such as `"TypeScript"` |
 | `partial` | optional | `true` when some events were left out |
 
 ## Event

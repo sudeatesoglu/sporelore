@@ -61,7 +61,7 @@ describe('readGardenData', () => {
             }),
             event('commit', { belongsTo: 'pull' }),
           ],
-          { about: 'Tea', website: 'https://tea.example', partial: true },
+          { about: 'Tea', website: 'https://tea.example', language: 'Go', partial: true },
         ),
       ],
       { partial: false },
