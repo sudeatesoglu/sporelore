@@ -20,6 +20,7 @@ export type Repository = {
   readonly url: string;
   readonly description: string | null;
   readonly homepageUrl: string | null;
+  readonly primaryLanguage: { readonly name: string } | null;
   readonly createdAt: string;
   readonly isPrivate: boolean;
 };
@@ -40,7 +41,9 @@ export const OWNER = `query ($login: String!, $after: String) {
       orderBy: { field: PUSHED_AT, direction: DESC }
     ) {
       ${PAGE}
-      nodes { databaseId name url description homepageUrl createdAt isPrivate }
+      nodes {
+        databaseId name url description homepageUrl primaryLanguage { name } createdAt isPrivate
+      }
     }
   }
 }`;
